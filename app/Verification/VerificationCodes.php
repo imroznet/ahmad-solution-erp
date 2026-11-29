@@ -13,6 +13,7 @@ use App\Support\Money;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 
 /**
@@ -86,6 +87,10 @@ final class VerificationCodes
     public function backfill(): void
     {
         foreach (array_keys(self::TYPES) as $class) {
+            if (! Schema::hasTable((new $class)->getTable())) {
+                continue;
+            }
+
             $class::query()->orderBy('id')->each(function (Model $model): void {
                 $this->assign($model);
             });

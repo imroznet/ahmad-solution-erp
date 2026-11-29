@@ -17,6 +17,7 @@ use App\Models\VdsRecord;
 use App\Quotations\QuotationPdfRenderer;
 use App\Tax\MushakSample;
 use App\Tax\TaxPdfRenderer;
+use App\Verification\QrCodeImage;
 use App\Verification\VerificationCodes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -335,6 +336,43 @@ class DocumentVerificationTest extends TestCase
         $this->assertSame('quotation-draft-9-R2.pdf', PdfDownloadName::quotation('', 2, 9, 'draft'));
         $this->assertSame('attachment; filename="VDS-3.pdf"', PdfDownloadName::disposition('VDS-3.pdf', false));
         $this->assertSame('inline; filename="QT-2026-0001-R1.pdf"', PdfDownloadName::disposition('QT-2026-0001-R1.pdf', true));
+    }
+
+    public function test_the_qr_png_is_encoded_without_gd(): void
+    {
+        $source = (string) file_get_contents(app_path('Verification/QrCodeImage.php'));
+        $this->assertStringNotContainsString('PngWriter', $source);
+        $this->assertStringNotContainsString('imagepng', $source);
+        $this->assertStringNotContainsString('imagecreatetruecolor', $source);
+
+        $uri = app(QrCodeImage::class)->pngDataUri('https://ahmad.com.bd/erp/verify/0123456789abcdef0123456789abcdef');
+        $this->assertStringStartsWith('data:image/png;base64,', $uri);
+        $png = base64_decode(substr($uri, strlen('data:image/png;base64,')), true);
+        $this->assertIsString($png);
+        $this->assertStringStartsWith("\x89PNG\r\n\x1a\n", $png);
+        $this->assertSame(8, ord($png[24]));
+        $this->assertSame(0, ord($png[25]));
+
+        $compressed = '';
+        $offset = 8;
+        while ($offset + 8 <= strlen($png)) {
+            $unpacked = unpack('N', substr($png, $offset, 4));
+            $this->assertIsArray($unpacked);
+            $length = $unpacked[1];
+            $type = substr($png, $offset + 4, 4);
+            if ($type === 'IDAT') {
+                $compressed .= substr($png, $offset + 8, $length);
+            }
+            if ($type === 'IEND') {
+                break;
+            }
+            $offset += 12 + $length;
+        }
+
+        $raw = gzuncompress($compressed);
+        $this->assertIsString($raw);
+        $this->assertStringContainsString("\x00", $raw);
+        $this->assertStringContainsString("\xff", $raw);
     }
 
     private function assertPdfMark(string $html, string $code): void

@@ -5,7 +5,7 @@
             <p class="mt-1 text-sm text-muted">{{ $title }} · {{ $record->directionLabel() }} · {{ $record->status }}</p>
         </div>
         <div class="flex gap-2">
-            <a href="{{ route('deductions.pdf', ['kind' => $kind, 'record' => $record->id]) }}" class="rounded border border-line bg-white px-3 py-2 text-sm">Internal PDF</a>
+            <a href="{{ route('deductions.pdf', ['kind' => $kind, 'record' => $record->id, 'downloadName' => \App\Documents\PdfDownloadName::numbered((string) $record->id, (string) $kind, (int) $record->id, (string) $record->status)]) }}" class="rounded border border-line bg-white px-3 py-2 text-sm">Internal PDF</a>
             @if ($canUpdate)
                 <a href="{{ route('deductions.edit', ['kind' => $kind, 'record' => $record->id]) }}" class="rounded bg-brand px-3 py-2 text-sm font-medium text-white">Edit draft</a>
             @endif

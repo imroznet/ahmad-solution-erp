@@ -258,22 +258,35 @@ class QuotationShareTest extends TestCase
         $this->assertStringContainsString('margin: 10mm', $html);
         $this->assertStringNotContainsString('SECRET-NOTE', $html);
 
-        $pdf = $this->actingAs($sales)->get(route('quotations.pdf', [
+        $pdfName = 'Quotation '.$quotation->number.'-R1.pdf';
+        $pdfUrl = route('quotations.pdf', [
             'quotation' => $quotation,
             'revision' => 1,
-        ]));
+            'downloadName' => $pdfName,
+        ]);
+        $this->assertSame($pdfName, rawurldecode(basename((string) parse_url($pdfUrl, PHP_URL_PATH))));
+        $pdf = $this->actingAs($sales)->get($pdfUrl);
         $pdf->assertOk();
         $pdf->assertHeader('Content-Type', 'application/pdf');
+        $this->assertSame('attachment; filename="'.$pdfName.'"', (string) $pdf->headers->get('Content-Disposition'));
+        $this->actingAs($sales)->get(route('quotations.pdf', [
+            'quotation' => $quotation,
+            'revision' => 1,
+        ]))->assertOk();
         $this->assertMatchesRegularExpression('/private/', (string) $pdf->headers->get('Cache-Control'));
         $this->assertMatchesRegularExpression('/no-store/', (string) $pdf->headers->get('Cache-Control'));
         $this->assertStringStartsWith('%PDF', (string) $pdf->getContent());
         $this->assertDatabaseHas('audit_logs', ['event' => 'quotation_pdf_downloaded']);
 
         $token = $this->share($sales, $quotation);
-        $public = $this->get('/q/'.$token.'/pdf');
+        $publicUrl = route('quotations.public.pdf', ['token' => $token, 'downloadName' => $pdfName]);
+        $this->assertSame($pdfName, rawurldecode(basename((string) parse_url($publicUrl, PHP_URL_PATH))));
+        $public = $this->get($publicUrl);
         $public->assertOk();
         $public->assertHeader('Content-Type', 'application/pdf');
+        $this->assertSame('inline; filename="'.$pdfName.'"', (string) $public->headers->get('Content-Disposition'));
         $this->assertStringStartsWith('%PDF', (string) $public->getContent());
+        $this->get('/q/'.$token.'/pdf')->assertOk();
         auth()->logout();
         $this->get('/quotations/'.$quotation->id.'/revisions/1/pdf')->assertRedirect(route('login'));
     }

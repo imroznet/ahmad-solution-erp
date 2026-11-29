@@ -32,7 +32,7 @@
     <table cellpadding="0" cellspacing="0" style="border-collapse: collapse; margin: 0;">
         <tr>
             <td style="padding: 0; vertical-align: middle; width: 1%;">
-                <img src="{{ $logo }}" alt="" style="height: 16.8px; width: auto;">
+                <img src="{{ $logo }}" alt="" style="height: 28px; width: auto;">
             </td>
             <td style="padding: 0 0 0 6px; vertical-align: middle;">
                 <p class="letterhead-name">{{ $company['legal_name'] }}{{ $trading }}</p>

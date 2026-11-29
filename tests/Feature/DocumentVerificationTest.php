@@ -223,22 +223,40 @@ class DocumentVerificationTest extends TestCase
         $quotationPdf = app(QuotationPdfRenderer::class)->download($quotation, $revision);
         $quotationPdf->headers->set('Content-Disposition', $quotationPdf->headers->get('Content-Disposition') ?? '');
         $this->assertStringStartsWith('%PDF', (string) $quotationPdf->getContent());
+        $quotationName = 'Quotation '.$quotation->number.'-R1.pdf';
         $this->assertSame(
-            'attachment; filename="'.$quotation->number.'-R1.pdf"',
+            'attachment; filename="'.$quotationName.'"',
             (string) $quotationPdf->headers->get('Content-Disposition'),
         );
         $inline = app(QuotationPdfRenderer::class)->download($quotation, $revision, inline: true);
         $this->assertSame(
-            'inline; filename="'.$quotation->number.'-R1.pdf"',
+            'inline; filename="'.$quotationName.'"',
             (string) $inline->headers->get('Content-Disposition'),
         );
+        $quotationUrl = route('quotations.pdf', [
+            'quotation' => $quotation,
+            'revision' => $revision->revision_number,
+            'downloadName' => $quotationName,
+        ]);
+        $this->assertSame($quotationName, rawurldecode(basename((string) parse_url($quotationUrl, PHP_URL_PATH))));
+        $quotationDownload = $this->actingAs($sales)->get($quotationUrl);
+        $quotationDownload->assertOk();
+        $this->assertSame(
+            'attachment; filename="'.$quotationName.'"',
+            (string) $quotationDownload->headers->get('Content-Disposition'),
+        );
+        $this->actingAs($sales)->get(route('quotations.pdf', [$quotation, $revision->revision_number]))->assertOk();
 
-        $challanPdf = $this->actingAs($sales)->get(route('challans.pdf', $challan));
+        $challanName = 'Delivery Challan DC-2026-0099.pdf';
+        $challanUrl = route('challans.pdf', ['challan' => $challan, 'downloadName' => $challanName]);
+        $this->assertSame($challanName, rawurldecode(basename((string) parse_url($challanUrl, PHP_URL_PATH))));
+        $challanPdf = $this->actingAs($sales)->get($challanUrl);
         $challanPdf->assertOk();
         $this->assertSame(
-            'attachment; filename="DC-2026-0099.pdf"',
+            'attachment; filename="'.$challanName.'"',
             (string) $challanPdf->headers->get('Content-Disposition'),
         );
+        $this->actingAs($sales)->get(route('challans.pdf', $challan))->assertOk();
 
         $draft = DeliveryChallan::query()->create([
             'quotation_id' => $quotation->id,
@@ -257,17 +275,49 @@ class DocumentVerificationTest extends TestCase
         );
         $this->assertStringNotContainsString('Draft.pdf', (string) $draftPdf->headers->get('Content-Disposition'));
 
+        $vdsName = 'VDS '.$vds->getKey().'.pdf';
         $vdsPdf = app(TaxPdfRenderer::class)->deduction('vds', $vds);
         $this->assertSame(
-            'attachment; filename="VDS-'.$vds->getKey().'.pdf"',
+            'attachment; filename="'.$vdsName.'"',
             (string) $vdsPdf->headers->get('Content-Disposition'),
         );
+        $vdsUrl = route('deductions.pdf', ['kind' => 'vds', 'record' => $vds->id, 'downloadName' => $vdsName]);
+        $this->assertSame($vdsName, rawurldecode(basename((string) parse_url($vdsUrl, PHP_URL_PATH))));
+        $aitName = 'AIT '.$ait->getKey().'.pdf';
         $aitPdf = app(TaxPdfRenderer::class)->deduction('ait', $ait);
         $this->assertSame(
-            'attachment; filename="AIT-'.$ait->getKey().'.pdf"',
+            'attachment; filename="'.$aitName.'"',
             (string) $aitPdf->headers->get('Content-Disposition'),
         );
-        $this->assertStringStartsWith('%PDF', (string) app(TaxPdfRenderer::class)->mushak($mushak)->getContent());
+        $aitUrl = route('deductions.pdf', ['kind' => 'ait', 'record' => $ait->id, 'downloadName' => $aitName]);
+        $this->assertSame($aitName, rawurldecode(basename((string) parse_url($aitUrl, PHP_URL_PATH))));
+        $this->assertStringNotContainsString('VDS VDS', $vdsName);
+        $this->assertStringNotContainsString('AIT AIT', $aitName);
+        $accountant = $this->userWithRole('accountant');
+        $vdsDownload = $this->actingAs($accountant)->get($vdsUrl);
+        $vdsDownload->assertOk();
+        $this->assertSame('attachment; filename="'.$vdsName.'"', (string) $vdsDownload->headers->get('Content-Disposition'));
+        $this->actingAs($accountant)->get(route('deductions.pdf', ['kind' => 'vds', 'record' => $vds->id]))->assertOk();
+        $aitDownload = $this->actingAs($accountant)->get($aitUrl);
+        $aitDownload->assertOk();
+        $this->assertSame('attachment; filename="'.$aitName.'"', (string) $aitDownload->headers->get('Content-Disposition'));
+        $this->actingAs($accountant)->get(route('deductions.pdf', ['kind' => 'ait', 'record' => $ait->id]))->assertOk();
+        $invoiceName = 'Commercial Invoice CI-2026-0004.pdf';
+        $invoiceUrl = route('invoices.pdf', ['invoice' => $invoice, 'downloadName' => $invoiceName]);
+        $this->assertSame($invoiceName, rawurldecode(basename((string) parse_url($invoiceUrl, PHP_URL_PATH))));
+        $invoicePdf = $this->actingAs($sales)->get($invoiceUrl);
+        $invoicePdf->assertOk();
+        $this->assertSame('attachment; filename="'.$invoiceName.'"', (string) $invoicePdf->headers->get('Content-Disposition'));
+        $this->actingAs($sales)->get(route('invoices.pdf', $invoice))->assertOk();
+
+        $mushakName = 'mushak-draft-'.$mushak->getKey().'.pdf';
+        $mushakUrl = route('mushak.pdf', ['mushak' => $mushak, 'downloadName' => $mushakName]);
+        $this->assertSame($mushakName, rawurldecode(basename((string) parse_url($mushakUrl, PHP_URL_PATH))));
+        $mushakPdf = $this->actingAs($sales)->get($mushakUrl);
+        $mushakPdf->assertOk();
+        $this->assertSame('attachment; filename="'.$mushakName.'"', (string) $mushakPdf->headers->get('Content-Disposition'));
+        $this->actingAs($sales)->get(route('mushak.pdf', $mushak))->assertOk();
+        $this->assertStringStartsWith('%PDF', (string) $mushakPdf->getContent());
 
         $kept = $code;
         app(VerificationCodes::class)->backfill();
@@ -295,11 +345,11 @@ class DocumentVerificationTest extends TestCase
         ];
         $logo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
         $withLogo = view('pdf.letterhead', ['company' => $company, 'logo' => $logo])->render();
-        $this->assertStringContainsString('height: 16.8px', $withLogo);
+        $this->assertStringContainsString('height: 28px; width: auto', $withLogo);
         $this->assertStringContainsString('letterhead-name', $withLogo);
         $this->assertLessThan(
             (int) strpos($withLogo, 'letterhead-name'),
-            (int) strpos($withLogo, 'height: 16.8px'),
+            (int) strpos($withLogo, 'height: 28px; width: auto'),
         );
         $this->assertLessThan(
             (int) strpos($withLogo, 'Registered Office: 12 Green Road'),
@@ -324,18 +374,33 @@ class DocumentVerificationTest extends TestCase
         $this->assertStringContainsString('Authorised person', $html);
         $this->assertStringContainsString('MUSAK-6.3', $html);
         $this->assertStringNotContainsString('Supplementary calculation', $html);
-        $this->assertStringContainsString('margin: 10mm', (string) file_get_contents(resource_path('views/pdf/base.blade.php')));
+        $base = (string) file_get_contents(resource_path('views/pdf/base.blade.php'));
+        $this->assertStringContainsString('margin: 10mm', $base);
+        $this->assertStringContainsString('font-size: 28px', $base);
+        $this->assertStringContainsString('line-height: 28px', $base);
+        $this->assertStringContainsString('font-size: 10px', $base);
+        $this->assertStringContainsString('font-size: 8px', $base);
     }
 
     public function test_download_names_keep_a_number_and_do_not_use_draft_pdf(): void
     {
-        $this->assertSame('DC-2026-0001.pdf', PdfDownloadName::numbered('DC-2026-0001', 'challan', 4, 'issued'));
+        $this->assertSame('Delivery Challan DC-2026-0001.pdf', PdfDownloadName::numbered('DC-2026-0001', 'challan', 4, 'issued'));
+        $this->assertSame('Commercial Invoice CI-2026-0001.pdf', PdfDownloadName::numbered('CI-2026-0001', 'invoice', 4, 'issued'));
+        $this->assertSame('Mushak 6.3 M63-2026-0001.pdf', PdfDownloadName::numbered('M63-2026-0001', 'mushak', 4, 'issued'));
         $this->assertSame('challan-draft-4.pdf', PdfDownloadName::numbered('', 'challan', 4, 'draft'));
+        $this->assertSame('invoice-draft-4.pdf', PdfDownloadName::numbered('', 'invoice', 4, 'draft'));
+        $this->assertSame('mushak-draft-4.pdf', PdfDownloadName::numbered('', 'mushak', 4, 'draft'));
         $this->assertSame('challan-draft-4.pdf', PdfDownloadName::numbered('Draft', 'challan', 4, 'draft'));
-        $this->assertSame('QT-2026-0001-R2.pdf', PdfDownloadName::quotation('QT-2026-0001', 2, 9, 'draft'));
+        $this->assertSame('Quotation QT-2026-0001-R2.pdf', PdfDownloadName::quotation('QT-2026-0001', 2, 9, 'draft'));
         $this->assertSame('quotation-draft-9-R2.pdf', PdfDownloadName::quotation('', 2, 9, 'draft'));
-        $this->assertSame('attachment; filename="VDS-3.pdf"', PdfDownloadName::disposition('VDS-3.pdf', false));
-        $this->assertSame('inline; filename="QT-2026-0001-R1.pdf"', PdfDownloadName::disposition('QT-2026-0001-R1.pdf', true));
+        $this->assertSame('VDS 3.pdf', PdfDownloadName::numbered('3', 'vds', 3, 'recorded'));
+        $this->assertSame('AIT 3.pdf', PdfDownloadName::numbered('3', 'ait', 3, 'draft'));
+        $this->assertSame('VDS-3.pdf', PdfDownloadName::numbered('VDS-3', 'vds', 3, 'recorded'));
+        $this->assertSame('AIT-3.pdf', PdfDownloadName::numbered('AIT-3', 'ait', 3, 'recorded'));
+        $this->assertStringNotContainsString('VDS VDS', PdfDownloadName::numbered('VDS-3', 'vds', 3, 'recorded'));
+        $this->assertStringNotContainsString('AIT AIT', PdfDownloadName::numbered('AIT-3', 'ait', 3, 'recorded'));
+        $this->assertSame('attachment; filename="Delivery Challan DC-2026-0001.pdf"', PdfDownloadName::disposition('Delivery Challan DC-2026-0001.pdf', false));
+        $this->assertSame('inline; filename="Quotation QT-2026-0001-R1.pdf"', PdfDownloadName::disposition('Quotation QT-2026-0001-R1.pdf', true));
     }
 
     public function test_the_qr_png_is_encoded_without_gd(): void

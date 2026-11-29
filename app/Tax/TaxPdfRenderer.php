@@ -56,7 +56,7 @@ final class TaxPdfRenderer
         $status = $record->getAttribute('status');
 
         return $this->response($binary, PdfDownloadName::numbered(
-            strtoupper($kind).'-'.$record->getKey(),
+            (string) $record->getKey(),
             $kind,
             (int) $record->getKey(),
             is_string($status) ? $status : '',

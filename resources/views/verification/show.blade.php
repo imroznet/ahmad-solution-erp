@@ -20,10 +20,10 @@
     <main>
         @if ($document === null)
             <h1>This document could not be verified</h1>
-            <p>The code does not match a document stored by Ahmad Solution Ltd.</p>
+            <p>The code does not match a document stored by AHMAD SOLUTION LTD.</p>
         @else
             <h1>{{ $document->typeLabel }}</h1>
-            <p>This code matches a document stored by Ahmad Solution Ltd.</p>
+            <p>This code matches a document stored by AHMAD SOLUTION LTD.</p>
             <dl>
                 <dt>Number</dt>
                 <dd>{{ $document->number }}</dd>

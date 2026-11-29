@@ -44,8 +44,9 @@ Route::middleware('quotation.share:read')->group(function (): void {
     Route::get('/q/{token}', [PublicQuotationController::class, 'show'])
         ->where('token', '[A-Za-z0-9_-]{43}')
         ->name('quotations.public.show');
-    Route::get('/q/{token}/pdf', [PublicQuotationController::class, 'pdf'])
+    Route::get('/q/{token}/pdf/{downloadName?}', [PublicQuotationController::class, 'pdf'])
         ->where('token', '[A-Za-z0-9_-]{43}')
+        ->where('downloadName', '[^/]+')
         ->name('quotations.public.pdf');
 });
 
@@ -446,9 +447,10 @@ Route::middleware('auth')->group(function (): void {
         ->middleware('permission:quotations.view')
         ->whereNumber('revision')
         ->name('quotations.revisions.show');
-    Route::get('/quotations/{quotation}/revisions/{revision}/pdf', [QuotationController::class, 'pdf'])
+    Route::get('/quotations/{quotation}/revisions/{revision}/pdf/{downloadName?}', [QuotationController::class, 'pdf'])
         ->middleware('permission:quotations.view')
         ->whereNumber('revision')
+        ->where('downloadName', '[^/]+')
         ->name('quotations.pdf');
     Route::get('/quotations/{quotation}/edit', [QuotationController::class, 'edit'])
         ->middleware('permission:quotations.update')
@@ -517,8 +519,9 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/challans/{challan}/void', [ChallanController::class, 'void'])
         ->middleware('permission:challans.void')
         ->name('challans.void');
-    Route::get('/challans/{challan}/pdf', [ChallanController::class, 'pdf'])
+    Route::get('/challans/{challan}/pdf/{downloadName?}', [ChallanController::class, 'pdf'])
         ->middleware('permission:challans.pdf')
+        ->where('downloadName', '[^/]+')
         ->name('challans.pdf');
 
     Route::get('/invoices', [InvoiceController::class, 'index'])
@@ -545,8 +548,9 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/invoices/{invoice}/void', [InvoiceController::class, 'void'])
         ->middleware('permission:invoices.void')
         ->name('invoices.void');
-    Route::get('/invoices/{invoice}/pdf', [InvoiceController::class, 'pdf'])
+    Route::get('/invoices/{invoice}/pdf/{downloadName?}', [InvoiceController::class, 'pdf'])
         ->middleware('permission:invoices.pdf')
+        ->where('downloadName', '[^/]+')
         ->name('invoices.pdf');
 
     Route::get('/tax/rules', [TaxRuleController::class, 'index'])
@@ -604,8 +608,9 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/tax/mushak/{mushak}/void', [MushakInvoiceController::class, 'void'])
         ->middleware('permission:mushak.void')
         ->name('mushak.void');
-    Route::get('/tax/mushak/{mushak}/pdf', [MushakInvoiceController::class, 'pdf'])
+    Route::get('/tax/mushak/{mushak}/pdf/{downloadName?}', [MushakInvoiceController::class, 'pdf'])
         ->middleware('permission:mushak.pdf')
+        ->where('downloadName', '[^/]+')
         ->name('mushak.pdf');
 
     Route::get('/tax/{kind}', [DeductionController::class, 'index'])
@@ -645,9 +650,10 @@ Route::middleware('auth')->group(function (): void {
         ->whereNumber('record')
         ->middleware('permission:vds.void,ait.void')
         ->name('deductions.void');
-    Route::get('/tax/{kind}/{record}/pdf', [DeductionController::class, 'pdf'])
+    Route::get('/tax/{kind}/{record}/pdf/{downloadName?}', [DeductionController::class, 'pdf'])
         ->whereIn('kind', ['vds', 'ait'])
         ->whereNumber('record')
+        ->where('downloadName', '[^/]+')
         ->middleware('permission:vds.view,ait.view')
         ->name('deductions.pdf');
 });

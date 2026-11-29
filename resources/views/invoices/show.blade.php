@@ -6,7 +6,7 @@
         </div>
         <div class="flex flex-wrap gap-2">
             @if ($canPdf)
-                <a href="{{ route('invoices.pdf', $invoice) }}" class="rounded border border-line bg-white px-3 py-2 text-sm">PDF</a>
+                <a href="{{ route('invoices.pdf', ['invoice' => $invoice, 'downloadName' => \App\Documents\PdfDownloadName::numbered((string) ($invoice->number ?? ''), 'invoice', (int) $invoice->id, (string) $invoice->status)]) }}" class="rounded border border-line bg-white px-3 py-2 text-sm">PDF</a>
             @endif
             @if ($canUpdate)
                 <a href="{{ route('invoices.edit', $invoice) }}" class="rounded bg-brand px-3 py-2 text-sm font-medium text-white">Edit draft</a>

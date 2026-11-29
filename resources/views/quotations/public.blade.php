@@ -73,7 +73,7 @@
             <p class="mt-4 text-sm">This revision is {{ strtolower($revision->response->decisionLabel()) }}.</p>
         @endif
 
-        <p class="mt-6 text-sm"><a href="{{ route('quotations.public.pdf', ['token' => $token]) }}" class="font-medium text-brand">Download PDF</a></p>
+        <p class="mt-6 text-sm"><a href="{{ route('quotations.public.pdf', ['token' => $token, 'downloadName' => \App\Documents\PdfDownloadName::quotation((string) $quotation->number, (int) $revision->revision_number, (int) $revision->id, (string) $revision->status)]) }}" class="font-medium text-brand">Download PDF</a></p>
     </main>
 </body>
 </html>

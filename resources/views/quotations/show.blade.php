@@ -5,7 +5,7 @@
             <p class="mt-1 text-sm text-muted">{{ $revision->party_legal_name }} · {{ $quotation->statusLabel() }} · Revision {{ $revision->revision_number }}</p>
         </div>
         <div class="flex flex-wrap gap-2">
-            <a href="{{ route('quotations.pdf', [$quotation, $revision->revision_number]) }}" class="rounded border border-line bg-white px-3 py-2 text-sm">PDF</a>
+            <a href="{{ route('quotations.pdf', ['quotation' => $quotation, 'revision' => $revision->revision_number, 'downloadName' => \App\Documents\PdfDownloadName::quotation((string) $quotation->number, (int) $revision->revision_number, (int) $revision->id, (string) $revision->status)]) }}" class="rounded border border-line bg-white px-3 py-2 text-sm">PDF</a>
             @if ($canCreateChallan ?? false)
                 <a href="{{ route('challans.create', ['quotation' => $quotation->id]) }}" class="rounded border border-line bg-white px-3 py-2 text-sm">Delivery challan</a>
             @endif

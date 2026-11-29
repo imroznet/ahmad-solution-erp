@@ -23,6 +23,9 @@
                 <p class="muted">{{ $invoice->quotation?->number }}</p>
             </td>
         </tr>
+        <tr>
+            <td colspan="2" style="padding: 0; line-height: 0; font-size: 0;">@include('pdf.header-rule')</td>
+        </tr>
     </table>
 
     <h2>{{ $invoice->party_legal_name }}</h2>

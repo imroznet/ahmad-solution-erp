@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\CompanyProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class HealthAndSecurityTest extends TestCase
@@ -52,6 +54,45 @@ class HealthAndSecurityTest extends TestCase
         $response->assertSee('Ahmad Solution Ltd.');
         $response->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->assertHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    }
+
+    public function test_the_guest_layout_shows_the_company_logo_and_the_display_name(): void
+    {
+        $login = $this->get('/login');
+        $login->assertOk();
+        $login->assertSee('AHMAD SOLUTION LTD', false);
+        $login->assertSee('Business management');
+        $login->assertSee('>AS<', false);
+        $login->assertSee('Sign in — '.config('asl.company.legal_name'), false);
+        $login->assertDontSee('h-11 w-auto', false);
+
+        $reset = $this->get('/forgot-password');
+        $reset->assertOk();
+        $reset->assertSee('AHMAD SOLUTION LTD', false);
+        $reset->assertSee('Reset password — '.config('asl.company.legal_name'), false);
+        $reset->assertSee('>AS<', false);
+
+        Storage::fake('local');
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', true);
+        $this->assertIsString($png);
+        Storage::disk('local')->put('company-logo/mark.png', $png);
+        CompanyProfile::query()->create([
+            'legal_name' => 'Ahmad Solution Ltd.',
+            'financial_year_starts_on' => '2025-07-01',
+            'financial_year_ends_on' => '2026-06-30',
+            'currency_code' => 'BDT',
+            'logo_path' => 'company-logo/mark.png',
+        ]);
+
+        $withLogo = $this->get('/login');
+        $withLogo->assertOk();
+        $withLogo->assertSee('src="data:image/png;base64,'.base64_encode($png).'"', false);
+        $withLogo->assertSee('class="h-11 w-auto"', false);
+        $withLogo->assertSee('AHMAD SOLUTION LTD', false);
+        $withLogo->assertSee('Business management');
+        $withLogo->assertDontSee('>AS<', false);
+        $withLogo->assertSee('Sign in — '.config('asl.company.legal_name'), false);
+        $this->assertSame('Ahmad Solution Ltd.', config('asl.company.legal_name'));
     }
 
     public function test_private_storage_is_not_publicly_routed(): void

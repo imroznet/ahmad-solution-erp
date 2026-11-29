@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AssignsVerificationCode;
 use App\Models\Concerns\ReadsStoredValues;
 use App\Support\Decimal;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -60,6 +61,7 @@ use LogicException;
 ])]
 class MushakInvoice extends Model
 {
+    use AssignsVerificationCode;
     use ReadsStoredValues;
 
     /**

@@ -9,6 +9,7 @@
         "php": "^8.4",
         "brick/math": "^1.0",
         "dompdf/dompdf": "^3.1",
+        "endroid/qr-code": "^6.0",
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",
         "mpdf/mpdf": "^8.2"

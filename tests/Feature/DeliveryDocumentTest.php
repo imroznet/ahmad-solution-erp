@@ -459,6 +459,8 @@ class DeliveryDocumentTest extends TestCase
         $this->assertStringContainsString('Logo Letterhead Ltd.', $issued);
         $this->assertStringContainsString('margin: 10mm', $issued);
         $this->assertStringContainsString('letterhead-meta', $issued);
+        $this->assertStringContainsString('height: 16.8px', $issued);
+        $this->assertLessThan(strpos($issued, '<p class="letterhead-meta">'), (int) strpos($issued, 'height: 16.8px'));
 
         $this->actingAs($sales)->post('/challans', $this->challanPayload($quotation, '1'))->assertRedirect();
         $draft = DeliveryChallan::query()->orderByDesc('id')->firstOrFail();
@@ -484,7 +486,9 @@ class DeliveryDocumentTest extends TestCase
         unset($stored['logo']);
         $withoutLogo->company_snapshot = $stored;
         $legacy = view('challans.pdf', app(DocumentPdfRenderer::class)->challanData($withoutLogo))->render();
-        $this->assertStringNotContainsString('data:image', $legacy);
+        $this->assertStringContainsString('<p class="letterhead-name">Logo Letterhead Ltd.</p>', $legacy);
+        $this->assertStringNotContainsString('height: 16.8px', $legacy);
+        $this->assertSame(1, substr_count($legacy, '<img'));
     }
 
     private function png(int $red, int $green, int $blue): string

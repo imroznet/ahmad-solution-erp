@@ -135,5 +135,6 @@
         <h2 style="margin-top: 10px;">Notes</h2>
         <p>{{ $revision->customer_notes }}</p>
     @endif
+    @include('pdf.verification')
 </body>
 </html>

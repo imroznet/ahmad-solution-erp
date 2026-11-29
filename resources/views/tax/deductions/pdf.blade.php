@@ -20,5 +20,6 @@
     <p>Certificate reference: {{ $record->certificate_reference }}</p>
     <p>Treasury reference: {{ $record->treasury_reference }}</p>
     <div class="box">Certificate form status: unverified. Do not file this page as a statutory certificate.</div>
+    @include('pdf.verification')
 </body>
 </html>

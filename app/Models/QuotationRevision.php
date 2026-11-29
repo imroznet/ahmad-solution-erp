@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AssignsVerificationCode;
 use App\Quotations\QuotationStatus;
 use App\Support\Money;
 use App\Tax\VatPresentation;
@@ -55,6 +56,8 @@ use LogicException;
 ])]
 class QuotationRevision extends Model
 {
+    use AssignsVerificationCode;
+
     /**
      * Columns that may change after a revision leaves draft.
      * Commercial content, the customer snapshot, and the totals are not in this list.

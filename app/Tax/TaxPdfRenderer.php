@@ -3,8 +3,10 @@
 namespace App\Tax;
 
 use App\Documents\MpdfFactory;
+use App\Documents\PdfDownloadName;
 use App\Models\MushakInvoice;
 use App\Quotations\QuotationPdfRenderer;
+use App\Verification\VerificationMark;
 use Illuminate\Database\Eloquent\Model;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -17,29 +19,61 @@ final class TaxPdfRenderer
     public function __construct(
         private readonly MpdfFactory $pdf,
         private readonly QuotationPdfRenderer $letterhead,
+        private readonly VerificationMark $verification,
     ) {}
 
     public function mushak(MushakInvoice $invoice): Response
     {
+        $binary = $this->render('tax.mushak.pdf', $this->mushakViewData($invoice));
+
+        return $this->response($binary, PdfDownloadName::numbered(
+            $invoice->stringAttribute('number'),
+            'mushak',
+            (int) $invoice->getKey(),
+            $invoice->stringAttribute('status'),
+        ));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function mushakViewData(MushakInvoice $invoice): array
+    {
         $invoice->loadMissing(['lines', 'commercialInvoice']);
-        $binary = $this->render('tax.mushak.pdf', [
+
+        return [
             'invoice' => $invoice,
             'lines' => $invoice->lines,
             'draftCompany' => $invoice->stringAttribute('status') === 'draft' ? $this->letterhead->letterhead() : null,
-        ]);
-
-        return $this->response($binary, $this->filename($invoice->displayNumber(), 'mushak', (int) $invoice->getKey()));
+            'verification' => $this->verification->for($invoice),
+        ];
     }
 
     public function deduction(string $kind, Model $record): Response
     {
-        $binary = $this->render('tax.deductions.pdf', [
+        $binary = $this->render('tax.deductions.pdf', $this->deductionViewData($kind, $record));
+
+        $status = $record->getAttribute('status');
+
+        return $this->response($binary, PdfDownloadName::numbered(
+            strtoupper($kind).'-'.$record->getKey(),
+            $kind,
+            (int) $record->getKey(),
+            is_string($status) ? $status : '',
+        ));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function deductionViewData(string $kind, Model $record): array
+    {
+        return [
             'kind' => $kind,
             'title' => $kind === 'vds' ? 'VDS record' : 'AIT record',
             'record' => $record,
-        ]);
-
-        return $this->response($binary, $this->filename(strtoupper($kind).'-'.$record->getKey(), $kind, (int) $record->getKey()));
+            'verification' => $this->verification->for($record),
+        ];
     }
 
     /**
@@ -54,17 +88,10 @@ final class TaxPdfRenderer
     {
         return response($binary, 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="'.$filename.'"',
+            'Content-Disposition' => PdfDownloadName::disposition($filename, false),
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
             'Referrer-Policy' => 'no-referrer',
         ]);
-    }
-
-    private function filename(string $number, string $kind, int $id): string
-    {
-        $safe = preg_replace('/[^A-Za-z0-9._-]+/', '-', $number) ?: $kind.'-'.$id;
-
-        return $safe.'.pdf';
     }
 }

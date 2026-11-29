@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Documents\DocumentStatus;
+use App\Models\Concerns\AssignsVerificationCode;
 use App\Models\Concerns\ReadsStoredValues;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -48,6 +49,7 @@ use LogicException;
 ])]
 class CommercialInvoice extends Model
 {
+    use AssignsVerificationCode;
     use ReadsStoredValues;
 
     /**

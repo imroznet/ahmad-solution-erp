@@ -15,6 +15,7 @@ use App\Models\Party;
 use App\Models\Permission;
 use App\Models\Quotation;
 use App\Models\QuotationLine;
+use App\Models\QuotationRevision;
 use App\Models\Role;
 use App\Models\TaxRule;
 use App\Models\User;
@@ -151,8 +152,11 @@ class TaxModuleTest extends TestCase
         $this->assertStringContainsString('123456789-0001', $html);
         $this->assertStringNotContainsString('Later Name Ltd.', $html);
         $this->assertStringNotContainsString('SECRET-NOTE', $html);
-        $this->assertStringContainsString('Supplementary calculation', $html);
-        $this->assertStringContainsString('Rounding / decimal adjustment', $html);
+        $this->assertStringNotContainsString('Supplementary calculation', $html);
+        $this->assertStringNotContainsString('Source tax on this supply', $html);
+        $this->assertStringNotContainsString('Rounding / decimal adjustment', $html);
+        $this->assertStringContainsString('Amounts in the table are BDT.', $html);
+        $this->assertStringContainsString('Authorised person', $html);
         // The official form's total row, and the rate without stored-scale zeros.
         $this->assertStringContainsString('Total', $html);
         $this->assertStringContainsString('1725.00', $html);
@@ -573,9 +577,56 @@ class TaxModuleTest extends TestCase
         ]);
     }
 
-    private function issuedInvoice(User $sales, User $manager, Party $customer): CommercialInvoice
+    public function test_an_included_quotation_keeps_the_invoice_line_as_the_mushak_base(): void
     {
-        $quotation = $this->acceptedQuotation($sales, $manager, $customer);
+        [$sales, $manager, $accountant] = $this->team();
+        $customer = $this->party();
+        $this->company('123456789-0001');
+        $quotation = $this->acceptedQuotation($sales, $manager, $customer, [
+            'tax_treatment' => 'included',
+            'vat_rate_percent' => '15',
+            'tax_rate_percent' => '5',
+            'lines' => [[
+                'description' => 'Network survey',
+                'unit' => 'job',
+                'quantity' => '1',
+                'unit_price' => '1000.00',
+            ]],
+        ]);
+        $revision = $quotation->currentRevision;
+        $this->assertInstanceOf(QuotationRevision::class, $revision);
+        $this->assertSame('included', $revision->tax_treatment);
+        $this->assertSame('1000.00', $revision->subtotal);
+        $this->assertSame('150.00', $revision->vat_amount);
+        $this->assertSame('50.00', $revision->tax_amount);
+        $this->assertSame('1200.00', $revision->total);
+
+        $invoice = $this->issuedInvoice($sales, $manager, $customer, $quotation);
+        $invoiceLine = $invoice->lines()->firstOrFail();
+        $this->assertSame('1000.00', $invoiceLine->decimalAttribute('line_total'));
+
+        $this->actingAs($accountant)->post('/tax/mushak', ['commercial_invoice_id' => $invoice->id])->assertRedirect();
+        $mushak = MushakInvoice::query()->where('commercial_invoice_id', $invoice->id)->firstOrFail();
+        $line = $mushak->lines()->firstOrFail();
+        $this->assertSame(0, Decimal::of($line->decimalAttribute('base_amount'))->compare(Decimal::of('1000.00')));
+        $this->assertNotSame(0, Decimal::of($line->decimalAttribute('base_amount'))->compare(Decimal::of($revision->total)));
+
+        $this->actingAs($accountant)->put(route('mushak.update', $mushak), $this->mushakPayload($mushak, (int) $line->id, [
+            'base_amount' => '1000.00',
+            'vat_rate' => '15',
+            'adjustment_amount' => '0',
+        ]))->assertRedirect();
+        $mushak->refresh();
+        $line->refresh();
+        $this->assertSame(0, Decimal::of($line->decimalAttribute('base_amount'))->compare(Decimal::of('1000.00')));
+        $this->assertSame(0, Decimal::of($mushak->decimalAttribute('total_final'))->compare(Decimal::of('1150.00')));
+        $this->assertNotSame(0, Decimal::of($mushak->decimalAttribute('total_final'))->compare(Decimal::of($revision->total)));
+        $this->assertSame('50.00', $revision->fresh()?->tax_amount);
+    }
+
+    private function issuedInvoice(User $sales, User $manager, Party $customer, ?Quotation $quotation = null): CommercialInvoice
+    {
+        $quotation ??= $this->acceptedQuotation($sales, $manager, $customer);
         $this->actingAs($sales)->post('/challans', $this->challanPayload($quotation))->assertRedirect();
         $challan = DeliveryChallan::query()->firstOrFail();
         $this->actingAs($sales)->post(route('challans.issue', $challan))->assertRedirect();
@@ -594,9 +645,12 @@ class TaxModuleTest extends TestCase
         return $invoice->fresh() ?? $invoice;
     }
 
-    private function acceptedQuotation(User $sales, User $manager, Party $customer): Quotation
+    /**
+     * @param  array<string, mixed>  $extra
+     */
+    private function acceptedQuotation(User $sales, User $manager, Party $customer, array $extra = []): Quotation
     {
-        $this->actingAs($sales)->post('/quotations', [
+        $this->actingAs($sales)->post('/quotations', array_merge([
             'party_id' => $customer->id,
             'quotation_date' => '2026-11-01',
             'valid_until' => '2026-12-01',
@@ -607,7 +661,7 @@ class TaxModuleTest extends TestCase
                 'quantity' => '2',
                 'unit_price' => '1500.00',
             ]],
-        ])->assertRedirect();
+        ], $extra))->assertRedirect();
         $quotation = Quotation::query()->firstOrFail();
         $this->actingAs($sales)->post(route('quotations.submit', $quotation))->assertRedirect();
         $this->actingAs($manager)->post(route('quotations.approve', $quotation))->assertRedirect();

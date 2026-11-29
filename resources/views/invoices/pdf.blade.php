@@ -59,5 +59,6 @@
 
     @if ($invoice->customer_notes)<p class="notice">{{ $invoice->customer_notes }}</p>@endif
     <p class="notice">{{ $notice }}</p>
+    @include('pdf.verification')
 </body>
 </html>

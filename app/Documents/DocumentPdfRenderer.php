@@ -5,6 +5,7 @@ namespace App\Documents;
 use App\Models\CommercialInvoice;
 use App\Models\DeliveryChallan;
 use App\Quotations\QuotationPdfRenderer;
+use App\Verification\VerificationMark;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -18,6 +19,7 @@ final class DocumentPdfRenderer
         private readonly QuotationPdfRenderer $letterhead,
         private readonly CompanySnapshot $companies,
         private readonly PdfFactory $pdf,
+        private readonly VerificationMark $verification,
     ) {}
 
     public function downloadChallan(DeliveryChallan $challan): Response
@@ -25,7 +27,12 @@ final class DocumentPdfRenderer
         $challan->loadMissing(['lines', 'quotation']);
         $binary = $this->render('challans.pdf', $this->challanData($challan));
 
-        return $this->response($binary, $this->filename($challan->displayNumber(), 'challan', (int) $challan->getKey()));
+        return $this->response($binary, PdfDownloadName::numbered(
+            $challan->stringAttribute('number'),
+            'challan',
+            (int) $challan->getKey(),
+            $challan->stringAttribute('status'),
+        ));
     }
 
     public function downloadInvoice(CommercialInvoice $invoice): Response
@@ -33,7 +40,12 @@ final class DocumentPdfRenderer
         $invoice->loadMissing(['lines.challanLine.challan', 'quotation']);
         $binary = $this->render('invoices.pdf', $this->invoiceData($invoice));
 
-        return $this->response($binary, $this->filename($invoice->displayNumber(), 'invoice', (int) $invoice->getKey()));
+        return $this->response($binary, PdfDownloadName::numbered(
+            $invoice->stringAttribute('number'),
+            'invoice',
+            (int) $invoice->getKey(),
+            $invoice->stringAttribute('status'),
+        ));
     }
 
     /**
@@ -51,6 +63,7 @@ final class DocumentPdfRenderer
                 : $this->companies->forIssued($this->snapshot($challan)),
             'logo' => $draft ? $this->letterhead->logoDataUri() : $this->companies->logoDataUri($this->snapshot($challan)),
             'notice' => $this->notice('asl.delivery_challans.notice', 'This delivery challan is not a commercial invoice, a tax invoice, or a Mushak form. Generating this PDF does not record dispatch or receipt.'),
+            'verification' => $this->verification->for($challan),
         ];
     }
 
@@ -71,6 +84,7 @@ final class DocumentPdfRenderer
             'notice' => $invoice->stringAttribute('tax_notice') !== ''
                 ? $invoice->stringAttribute('tax_notice')
                 : $this->notice('asl.commercial_invoices.notice', 'This is a commercial invoice. Tax is excluded and is not calculated. This document is not a tax invoice or a Mushak form.'),
+            'verification' => $this->verification->for($invoice),
         ];
     }
 
@@ -86,7 +100,7 @@ final class DocumentPdfRenderer
     {
         return response($binary, 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="'.$filename.'"',
+            'Content-Disposition' => PdfDownloadName::disposition($filename, false),
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
             'Referrer-Policy' => 'no-referrer',
@@ -108,12 +122,5 @@ final class DocumentPdfRenderer
         $notice = config($key);
 
         return is_string($notice) && $notice !== '' ? $notice : $fallback;
-    }
-
-    private function filename(string $number, string $kind, int $id): string
-    {
-        $safe = preg_replace('/[^A-Za-z0-9._-]+/', '-', $number) ?: $kind.'-'.$id;
-
-        return $safe.'.pdf';
     }
 }

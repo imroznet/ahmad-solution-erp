@@ -29,9 +29,19 @@
         : '';
 @endphp
 @if (! empty($logo))
-    <img src="{{ $logo }}" alt="" style="width: 28px; height: auto;">
+    <table cellpadding="0" cellspacing="0" style="border-collapse: collapse; margin: 0;">
+        <tr>
+            <td style="padding: 0; vertical-align: middle; width: 1%;">
+                <img src="{{ $logo }}" alt="" style="height: 16.8px; width: auto;">
+            </td>
+            <td style="padding: 0 0 0 6px; vertical-align: middle;">
+                <p class="letterhead-name">{{ $company['legal_name'] }}{{ $trading }}</p>
+            </td>
+        </tr>
+    </table>
+@else
+    <p class="letterhead-name">{{ $company['legal_name'] }}{{ $trading }}</p>
 @endif
-<p class="letterhead-name">{{ $company['legal_name'] }}{{ $trading }}</p>
 @foreach ($addressLines as $addressLine)
     <p class="letterhead-meta">{{ $addressLine }}</p>
 @endforeach

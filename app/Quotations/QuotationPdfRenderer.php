@@ -3,10 +3,12 @@
 namespace App\Quotations;
 
 use App\Documents\LetterheadAddresses;
+use App\Documents\PdfDownloadName;
 use App\Documents\PdfFactory;
 use App\Models\CompanyProfile;
 use App\Models\Quotation;
 use App\Models\QuotationRevision;
+use App\Verification\VerificationMark;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -19,31 +21,46 @@ final class QuotationPdfRenderer
     public function __construct(
         private readonly PdfFactory $pdf,
         private readonly LetterheadAddresses $addresses,
+        private readonly VerificationMark $verification,
     ) {}
 
-    public function download(Quotation $quotation, QuotationRevision $revision): Response
+    public function download(Quotation $quotation, QuotationRevision $revision, bool $inline = false): Response
     {
         $revision->loadMissing('lines');
         $binary = $this->binary($quotation, $revision);
-        $filename = $this->filename($quotation, $revision);
+        $filename = PdfDownloadName::quotation(
+            $quotation->stringAttribute('number'),
+            (int) $revision->revision_number,
+            (int) $revision->getKey(),
+            $revision->stringAttribute('status'),
+        );
 
         return response($binary, 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="'.$filename.'"',
+            'Content-Disposition' => PdfDownloadName::disposition($filename, $inline),
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
             'Referrer-Policy' => 'no-referrer',
         ]);
     }
 
-    private function binary(Quotation $quotation, QuotationRevision $revision): string
+    /**
+     * @return array<string, mixed>
+     */
+    public function viewData(Quotation $quotation, QuotationRevision $revision): array
     {
-        return $this->pdf->render('quotations.pdf', [
+        return [
             'quotation' => $quotation,
             'revision' => $revision,
             'company' => $this->letterhead(),
             'logo' => $this->logoDataUri(),
-        ]);
+            'verification' => $this->verification->for($revision),
+        ];
+    }
+
+    private function binary(Quotation $quotation, QuotationRevision $revision): string
+    {
+        return $this->pdf->render('quotations.pdf', $this->viewData($quotation, $revision));
     }
 
     /**
@@ -185,12 +202,5 @@ final class QuotationPdfRenderer
         $value = $profile?->getAttribute($key);
 
         return is_string($value) && $value !== '' ? $value : null;
-    }
-
-    private function filename(Quotation $quotation, QuotationRevision $revision): string
-    {
-        $number = preg_replace('/[^A-Za-z0-9._-]/', '', $quotation->stringAttribute('number')) ?: 'quotation';
-
-        return $number.'-R'.(int) $revision->revision_number.'.pdf';
     }
 }

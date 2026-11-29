@@ -59,7 +59,7 @@ class PublicQuotationController extends Controller
             return $this->unavailable();
         }
 
-        return $renderer->download($quotation, $revision);
+        return $renderer->download($quotation, $revision, inline: true);
     }
 
     public function respond(RespondQuotationRequest $request, QuotationShareService $shares): RedirectResponse|Response

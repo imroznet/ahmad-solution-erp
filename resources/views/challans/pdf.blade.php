@@ -56,5 +56,6 @@
     <p>Acknowledged: {{ $challan->acknowledged_at ? $challan->acknowledged_at->timezone('Asia/Dhaka')->format('d M Y H:i').' · '.$challan->acknowledgment_name : 'not recorded' }}</p>
     @if ($challan->customer_notes)<p class="notice">{{ $challan->customer_notes }}</p>@endif
     <p class="notice">{{ $notice }}</p>
+    @include('pdf.verification')
 </body>
 </html>

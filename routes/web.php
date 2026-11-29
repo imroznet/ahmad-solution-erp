@@ -16,6 +16,7 @@ use App\Http\Controllers\CompanyProfileController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeductionController;
 use App\Http\Controllers\DocumentCategoryController;
+use App\Http\Controllers\DocumentVerificationController;
 use App\Http\Controllers\FinancialYearController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\JournalController;
@@ -47,6 +48,11 @@ Route::middleware('quotation.share:read')->group(function (): void {
         ->where('token', '[A-Za-z0-9_-]{43}')
         ->name('quotations.public.pdf');
 });
+
+Route::get('/verify/{code}', [DocumentVerificationController::class, 'show'])
+    ->middleware('verification.public')
+    ->where('code', '[A-Za-z0-9]{1,64}')
+    ->name('documents.verify');
 
 Route::post('/q/{token}/respond', [PublicQuotationController::class, 'respond'])
     ->middleware('quotation.share:respond')

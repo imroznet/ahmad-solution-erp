@@ -90,6 +90,7 @@ class AuditLogger
     private function redactUrl(string $url): string
     {
         $redacted = preg_replace('~(/q/)[^/?#\s]+~', '$1[redacted]', $url) ?? $url;
+        $redacted = preg_replace('~(/verify/)[^/?#\s]+~', '$1[redacted]', $redacted) ?? $redacted;
 
         return preg_replace('/([?&](?:token|share_token)=)[^&#\s]+/i', '$1[redacted]', $redacted) ?? $redacted;
     }

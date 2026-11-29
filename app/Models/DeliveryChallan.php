@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Documents\DocumentStatus;
+use App\Models\Concerns\AssignsVerificationCode;
 use App\Models\Concerns\ReadsStoredValues;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -52,6 +53,7 @@ use LogicException;
 ])]
 class DeliveryChallan extends Model
 {
+    use AssignsVerificationCode;
     use ReadsStoredValues;
 
     /**

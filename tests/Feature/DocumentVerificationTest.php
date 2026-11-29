@@ -1,0 +1,375 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Documents\DocumentPdfRenderer;
+use App\Documents\PdfDownloadName;
+use App\Models\AitRecord;
+use App\Models\AuditLog;
+use App\Models\CommercialInvoice;
+use App\Models\DeliveryChallan;
+use App\Models\DocumentVerification;
+use App\Models\MushakInvoice;
+use App\Models\Party;
+use App\Models\Quotation;
+use App\Models\QuotationRevision;
+use App\Models\VdsRecord;
+use App\Quotations\QuotationPdfRenderer;
+use App\Tax\MushakSample;
+use App\Tax\TaxPdfRenderer;
+use App\Verification\VerificationCodes;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class DocumentVerificationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_a_code_is_assigned_once_and_the_public_page_does_not_require_a_login(): void
+    {
+        $sales = $this->userWithRole('sales-executive');
+        $customer = $this->party();
+        $this->actingAs($sales)->post('/quotations', [
+            'party_id' => $customer->id,
+            'quotation_date' => '2026-11-01',
+            'valid_until' => '2026-12-01',
+            'internal_notes' => 'SECRET-NOTE',
+            'lines' => [[
+                'description' => 'Network survey',
+                'unit' => 'job',
+                'quantity' => '1',
+                'unit_price' => '1000.00',
+            ]],
+        ])->assertRedirect();
+
+        $quotation = Quotation::query()->firstOrFail();
+        $revision = $quotation->currentRevision;
+        $this->assertInstanceOf(QuotationRevision::class, $revision);
+        $code = $this->codeFor('quotation_revision', (int) $revision->getKey());
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{32}$/', $code);
+        $this->assertNotSame((string) $revision->getKey(), $code);
+
+        $revision->terms = 'Payment in 30 days';
+        $revision->save();
+        app(VerificationCodes::class)->assign($revision);
+        $this->assertSame($code, $this->codeFor('quotation_revision', (int) $revision->getKey()));
+        $this->assertSame(1, DocumentVerification::query()->where('document_type', 'quotation_revision')->count());
+
+        auth()->logout();
+        $page = $this->get(route('documents.verify', ['code' => strtoupper($code)]));
+        $page->assertOk();
+        $page->assertSee('Quotation');
+        $page->assertSee($quotation->number.'-R1');
+        $page->assertSee('01 Nov 2026');
+        $page->assertSee('Padma Engineering Ltd.');
+        $page->assertSee('Draft');
+        $page->assertSee('1,000.00');
+        $page->assertDontSee('SECRET-NOTE');
+        $page->assertHeader('Referrer-Policy', 'no-referrer');
+        $page->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+
+        $previous = session()->previousUrl();
+        $this->assertIsString($previous);
+        $this->assertStringContainsString('/verify/[redacted]', $previous);
+        $this->assertStringNotContainsString($code, $previous);
+        $this->assertStringNotContainsString(strtoupper($code), $previous);
+
+        $viewed = DocumentVerification::query()->get();
+        $audit = AuditLog::query()->where('event', 'document_verification_viewed')->sole();
+        $this->assertStringNotContainsString($code, (string) $audit->url);
+        $this->assertStringNotContainsString($code, json_encode($audit, JSON_THROW_ON_ERROR));
+        $this->assertCount(1, $viewed);
+
+        $unknown = $this->get('/verify/'.str_repeat('b', 32));
+        $unknown->assertOk();
+        $unknown->assertSee('This document could not be verified');
+        $unknown->assertDontSee('Padma Engineering Ltd.');
+        $unknown->assertDontSee($quotation->number);
+        $rejected = AuditLog::query()->where('event', 'document_verification_rejected')->sole();
+        $this->assertStringNotContainsString(str_repeat('b', 32), (string) $rejected->url);
+    }
+
+    public function test_a_void_document_verifies_and_every_pdf_carries_the_code(): void
+    {
+        $sales = $this->userWithRole('sales-executive');
+        $customer = $this->party();
+        $this->actingAs($sales)->post('/quotations', [
+            'party_id' => $customer->id,
+            'quotation_date' => '2026-11-01',
+            'valid_until' => '2026-12-01',
+            'lines' => [[
+                'description' => 'Network survey',
+                'unit' => 'job',
+                'quantity' => '1',
+                'unit_price' => '1000.00',
+            ]],
+        ])->assertRedirect();
+        $quotation = Quotation::query()->firstOrFail();
+        $revision = $quotation->currentRevision;
+        $this->assertInstanceOf(QuotationRevision::class, $revision);
+
+        $challan = DeliveryChallan::query()->create([
+            'quotation_id' => $quotation->id,
+            'quotation_revision_id' => $revision->id,
+            'status' => 'draft',
+            'challan_date' => '2026-11-21',
+            'party_legal_name' => 'Padma Engineering Ltd.',
+            'party_kind' => 'company',
+            'internal_notes' => 'SECRET-NOTE',
+            'created_by' => $sales->id,
+        ]);
+        $snapshot = ['legal_name' => 'Issued Letterhead Ltd.', 'address_lines' => ['12 Green Road']];
+        $challan->company_snapshot = $snapshot;
+        $challan->status = 'voided';
+        $challan->number = 'DC-2026-0099';
+        $challan->save();
+        $challan->refresh();
+        $code = $this->codeFor('delivery_challan', (int) $challan->getKey());
+        app(VerificationCodes::class)->assign($challan);
+        $challan->refresh();
+        $this->assertSame($snapshot, $challan->company_snapshot);
+        $this->assertSame($code, $this->codeFor('delivery_challan', (int) $challan->getKey()));
+
+        auth()->logout();
+        $page = $this->get(route('documents.verify', ['code' => $code]));
+        $page->assertOk();
+        $page->assertSee('Delivery challan');
+        $page->assertSee('DC-2026-0099');
+        $page->assertSee('Void');
+        $page->assertSee('Padma Engineering Ltd.');
+        $page->assertSee('No money total');
+        $page->assertDontSee('SECRET-NOTE');
+        $page->assertDontSee('could not be verified');
+
+        $invoice = CommercialInvoice::query()->create([
+            'quotation_id' => $quotation->id,
+            'quotation_revision_id' => $revision->id,
+            'status' => 'issued',
+            'invoice_date' => '2026-11-21',
+            'party_legal_name' => 'Padma Engineering Ltd.',
+            'party_kind' => 'company',
+            'internal_notes' => 'SECRET-NOTE',
+            'tax_notice' => 'This is a commercial invoice.',
+            'tax_treatment' => 'excluded',
+            'subtotal' => '1000.00',
+            'total' => '1000.00',
+            'number' => 'CI-2026-0004',
+            'company_snapshot' => $snapshot,
+            'created_by' => $sales->id,
+        ]);
+        $mushak = MushakInvoice::query()->create([
+            'commercial_invoice_id' => $invoice->id,
+            'quotation_id' => $quotation->id,
+            'status' => 'draft',
+            'buyer_source' => 'invoice',
+            'document_date' => '2026-11-21',
+            'destination' => 'Dhaka',
+            'calculation_precision' => 2,
+            'rounding_method' => 'half_up',
+            'buyer_name' => 'Padma Engineering Ltd.',
+            'internal_notes' => 'SECRET-NOTE',
+            'subtotal_base' => '1000.0000',
+            'total_vat' => '150.0000',
+            'total_final' => '1150.0000',
+            'created_by' => $sales->id,
+        ]);
+        $vds = VdsRecord::query()->create([
+            'direction' => 'withheld_from_us',
+            'status' => 'recorded',
+            'counterparty_name' => 'Padma Engineering Ltd.',
+            'taxable_basis' => '1000.0000',
+            'deducted_amount' => '50.0000',
+            'record_date' => '2026-11-21',
+            'internal_notes' => 'SECRET-NOTE',
+            'created_by' => $sales->id,
+        ]);
+        $ait = AitRecord::query()->create([
+            'direction' => 'deducted_by_us',
+            'status' => 'draft',
+            'counterparty_name' => 'Supplier Ltd.',
+            'taxable_basis' => '500.0000',
+            'deducted_amount' => '25.0000',
+            'record_date' => '2026-11-21',
+            'internal_notes' => 'SECRET-NOTE',
+            'created_by' => $sales->id,
+        ]);
+
+        $this->assertPdfMark(
+            view('quotations.pdf', app(QuotationPdfRenderer::class)->viewData($quotation, $revision->load('lines')))->render(),
+            $this->codeFor('quotation_revision', (int) $revision->getKey()),
+        );
+        $this->assertPdfMark(
+            view('challans.pdf', app(DocumentPdfRenderer::class)->challanData($challan))->render(),
+            $code,
+        );
+        $this->assertPdfMark(
+            view('invoices.pdf', app(DocumentPdfRenderer::class)->invoiceData($invoice))->render(),
+            $this->codeFor('commercial_invoice', (int) $invoice->getKey()),
+        );
+        $this->assertPdfMark(
+            view('tax.mushak.pdf', app(TaxPdfRenderer::class)->mushakViewData($mushak))->render(),
+            $this->codeFor('mushak_invoice', (int) $mushak->getKey()),
+        );
+        $this->assertPdfMark(
+            view('tax.deductions.pdf', app(TaxPdfRenderer::class)->deductionViewData('vds', $vds))->render(),
+            $this->codeFor('vds_record', (int) $vds->getKey()),
+        );
+        $this->assertPdfMark(
+            view('tax.deductions.pdf', app(TaxPdfRenderer::class)->deductionViewData('ait', $ait))->render(),
+            $this->codeFor('ait_record', (int) $ait->getKey()),
+        );
+
+        $quotationPdf = app(QuotationPdfRenderer::class)->download($quotation, $revision);
+        $quotationPdf->headers->set('Content-Disposition', $quotationPdf->headers->get('Content-Disposition') ?? '');
+        $this->assertStringStartsWith('%PDF', (string) $quotationPdf->getContent());
+        $this->assertSame(
+            'attachment; filename="'.$quotation->number.'-R1.pdf"',
+            (string) $quotationPdf->headers->get('Content-Disposition'),
+        );
+        $inline = app(QuotationPdfRenderer::class)->download($quotation, $revision, inline: true);
+        $this->assertSame(
+            'inline; filename="'.$quotation->number.'-R1.pdf"',
+            (string) $inline->headers->get('Content-Disposition'),
+        );
+
+        $challanPdf = $this->actingAs($sales)->get(route('challans.pdf', $challan));
+        $challanPdf->assertOk();
+        $this->assertSame(
+            'attachment; filename="DC-2026-0099.pdf"',
+            (string) $challanPdf->headers->get('Content-Disposition'),
+        );
+
+        $draft = DeliveryChallan::query()->create([
+            'quotation_id' => $quotation->id,
+            'quotation_revision_id' => $revision->id,
+            'status' => 'draft',
+            'challan_date' => '2026-11-22',
+            'party_legal_name' => 'Padma Engineering Ltd.',
+            'party_kind' => 'company',
+            'created_by' => $sales->id,
+        ]);
+        $draftPdf = $this->actingAs($sales)->get(route('challans.pdf', $draft));
+        $draftPdf->assertOk();
+        $this->assertSame(
+            'attachment; filename="challan-draft-'.$draft->getKey().'.pdf"',
+            (string) $draftPdf->headers->get('Content-Disposition'),
+        );
+        $this->assertStringNotContainsString('Draft.pdf', (string) $draftPdf->headers->get('Content-Disposition'));
+
+        $vdsPdf = app(TaxPdfRenderer::class)->deduction('vds', $vds);
+        $this->assertSame(
+            'attachment; filename="VDS-'.$vds->getKey().'.pdf"',
+            (string) $vdsPdf->headers->get('Content-Disposition'),
+        );
+        $aitPdf = app(TaxPdfRenderer::class)->deduction('ait', $ait);
+        $this->assertSame(
+            'attachment; filename="AIT-'.$ait->getKey().'.pdf"',
+            (string) $aitPdf->headers->get('Content-Disposition'),
+        );
+        $this->assertStringStartsWith('%PDF', (string) app(TaxPdfRenderer::class)->mushak($mushak)->getContent());
+
+        $kept = $code;
+        app(VerificationCodes::class)->backfill();
+        $this->assertSame($kept, $this->codeFor('delivery_challan', (int) $challan->getKey()));
+        DocumentVerification::query()->where('document_type', 'delivery_challan')->where('document_id', $challan->getKey())->delete();
+        app(VerificationCodes::class)->backfill();
+        $restored = $this->codeFor('delivery_challan', (int) $challan->getKey());
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{32}$/', $restored);
+        app(VerificationCodes::class)->backfill();
+        $this->assertSame($restored, $this->codeFor('delivery_challan', (int) $challan->getKey()));
+    }
+
+    public function test_the_letterhead_puts_the_name_beside_the_logo_and_the_mushak_note_is_gone(): void
+    {
+        $company = [
+            'legal_name' => 'Ahmad Solution Ltd.',
+            'trading_name' => null,
+            'address' => ['Registered Office: 12 Green Road'],
+            'address_layout' => 'labelled',
+            'phone' => '01711000001',
+            'email' => 'info@ahmad.com.bd',
+            'website' => 'https://ahmad.com.bd',
+            'tin' => '123456789',
+            'bin' => '000000000-0000',
+        ];
+        $logo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+        $withLogo = view('pdf.letterhead', ['company' => $company, 'logo' => $logo])->render();
+        $this->assertStringContainsString('height: 16.8px', $withLogo);
+        $this->assertStringContainsString('letterhead-name', $withLogo);
+        $this->assertLessThan(
+            (int) strpos($withLogo, 'letterhead-name'),
+            (int) strpos($withLogo, 'height: 16.8px'),
+        );
+        $this->assertLessThan(
+            (int) strpos($withLogo, 'Registered Office: 12 Green Road'),
+            (int) strpos($withLogo, 'letterhead-name'),
+        );
+        $this->assertStringContainsString('01711000001', $withLogo);
+        $this->assertStringContainsString('TIN 123456789', $withLogo);
+        $this->assertStringContainsString('BIN 000000000-0000', $withLogo);
+        $this->assertStringNotContainsString('width: 28px', $withLogo);
+
+        $withoutLogo = view('pdf.letterhead', ['company' => $company, 'logo' => null])->render();
+        $this->assertStringContainsString('<p class="letterhead-name">Ahmad Solution Ltd.</p>', $withoutLogo);
+        $this->assertStringNotContainsString('<img', $withoutLogo);
+        $this->assertStringContainsString('Registered Office: 12 Green Road', $withoutLogo);
+
+        $source = (string) file_get_contents(resource_path('views/tax/mushak/pdf.blade.php'));
+        $this->assertStringNotContainsString('Source tax on this supply', $source);
+        $this->assertStringNotContainsString('Supplementary calculation', $source);
+        $this->assertStringNotContainsString('supplementary note below', $source);
+        $html = view('tax.mushak.pdf', app(MushakSample::class)->viewData())->render();
+        $this->assertStringContainsString('Amounts in the table are BDT.', $html);
+        $this->assertStringContainsString('Authorised person', $html);
+        $this->assertStringContainsString('MUSAK-6.3', $html);
+        $this->assertStringNotContainsString('Supplementary calculation', $html);
+        $this->assertStringContainsString('margin: 10mm', (string) file_get_contents(resource_path('views/pdf/base.blade.php')));
+    }
+
+    public function test_download_names_keep_a_number_and_do_not_use_draft_pdf(): void
+    {
+        $this->assertSame('DC-2026-0001.pdf', PdfDownloadName::numbered('DC-2026-0001', 'challan', 4, 'issued'));
+        $this->assertSame('challan-draft-4.pdf', PdfDownloadName::numbered('', 'challan', 4, 'draft'));
+        $this->assertSame('challan-draft-4.pdf', PdfDownloadName::numbered('Draft', 'challan', 4, 'draft'));
+        $this->assertSame('QT-2026-0001-R2.pdf', PdfDownloadName::quotation('QT-2026-0001', 2, 9, 'draft'));
+        $this->assertSame('quotation-draft-9-R2.pdf', PdfDownloadName::quotation('', 2, 9, 'draft'));
+        $this->assertSame('attachment; filename="VDS-3.pdf"', PdfDownloadName::disposition('VDS-3.pdf', false));
+        $this->assertSame('inline; filename="QT-2026-0001-R1.pdf"', PdfDownloadName::disposition('QT-2026-0001-R1.pdf', true));
+    }
+
+    private function assertPdfMark(string $html, string $code): void
+    {
+        $this->assertStringContainsString($code, $html);
+        $this->assertStringContainsString('data:image/png;base64,', $html);
+        $this->assertStringContainsString('This is a system-generated document. Verify it at', $html);
+        $this->assertStringContainsString('/verify/'.$code, $html);
+        $this->assertStringNotContainsString('SECRET-NOTE', $html);
+        $png = base64_decode((string) preg_replace('/^.*data:image\/png;base64,([^"\']+).*$/s', '$1', $html), true);
+        $this->assertIsString($png);
+        $this->assertStringStartsWith("\x89PNG", $png);
+    }
+
+    private function codeFor(string $type, int $id): string
+    {
+        $code = DocumentVerification::query()
+            ->where('document_type', $type)
+            ->where('document_id', $id)
+            ->value('code');
+        $this->assertIsString($code);
+
+        return $code;
+    }
+
+    private function party(): Party
+    {
+        $party = Party::query()->create([
+            'legal_name' => 'Padma Engineering Ltd.',
+            'party_kind' => 'company',
+            'status' => 'active',
+            'currency_code' => 'BDT',
+        ]);
+        $party->roles()->create(['role' => 'customer']);
+
+        return $party;
+    }
+}

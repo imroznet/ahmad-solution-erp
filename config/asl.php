@@ -47,6 +47,14 @@ return [
     ],
 
     /*
+    | Public document verification. The code is a path segment, like a share link.
+    */
+    'verification' => [
+        'read_per_minute' => 30,
+        'read_ip_per_minute' => 60,
+    ],
+
+    /*
     | Delivery challans and commercial invoices. Numbers are assigned when the
     | document is issued, not when the draft is saved. Tax is not calculated.
     | A challan is not an invoice. A commercial invoice is not a Mushak form.

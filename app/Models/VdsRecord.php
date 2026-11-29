@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\AssignsVerificationCode;
 use App\Models\Concerns\FreezesRecordedDeduction;
 use App\Models\Concerns\ReadsStoredValues;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -38,6 +39,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 ])]
 class VdsRecord extends Model
 {
+    use AssignsVerificationCode;
     use FreezesRecordedDeduction;
     use ReadsStoredValues;
 

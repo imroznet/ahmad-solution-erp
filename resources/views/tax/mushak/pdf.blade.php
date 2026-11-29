@@ -72,9 +72,8 @@
 
     @php
         // The official form's total row. Column 10 is base + VAT + SD, as the
-        // field map records; the rounding adjustment is not a column, so it
-        // is not in this total. The final amount including the adjustment is
-        // in the supplementary note below.
+        // field map records. The rounding adjustment is not a column, so it
+        // is not in this total.
         $totalInclusive = null;
         if (is_string($invoice->subtotal_base)) {
             $totalInclusive = \App\Support\Decimal::of($invoice->subtotal_base);
@@ -150,13 +149,6 @@
         <p>Designation: {{ $invoice->responsible_designation }}</p>
         <p>Signature: ____________________ &nbsp;&nbsp; Seal: ____________________</p>
     </div>
-    <p class="footnote">* Source tax on this supply is not calculated on this form. VDS and AIT are separate records and are not included in the VAT amount or in the value including duties and taxes.</p>
-    <div class="note">
-        <strong>Supplementary calculation — not a Mushak 6.3 field.</strong>
-        <p>Formula used by this system: final = base + VAT + adjustment. The percentage was typed by {{ $invoice->status === 'issued' ? 'a user and stored with the document' : 'the user on this draft' }}. The system did not decide whether it applies.</p>
-        <p>Stored precision {{ $invoice->calculation_precision }}, rounding {{ \App\Tax\VatRounding::label($invoice->rounding_method) }}. BDT columns above are half-up to 2 decimal places for presentation and are not written back over the stored calculation.</p>
-        <p>Base {{ $invoice->subtotal_base ?? '—' }} · VAT {{ $invoice->total_vat ?? '—' }} · Rounding / decimal adjustment {{ $invoice->total_adjustment }} · Final {{ $invoice->total_final ?? '—' }}.</p>
-        <p>Review: {{ $invoice->reviewLabel() }}. Supplementary duty is separate from VAT. VDS and AIT are not on this form.</p>
-    </div>
+    @include('pdf.verification')
 </body>
 </html>

@@ -10,11 +10,18 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-canvas text-ink antialiased">
+    @php
+        $guestLogo = app(\App\Quotations\QuotationPdfRenderer::class)->logoDataUri();
+    @endphp
     <main class="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-4 py-10">
         <div class="mb-8 flex items-center gap-3">
-            <span class="inline-flex h-11 w-11 items-center justify-center rounded bg-brand text-sm font-semibold text-white">AS</span>
+            @if (is_string($guestLogo) && $guestLogo !== '')
+                <img src="{{ $guestLogo }}" alt="" class="h-11 w-auto">
+            @else
+                <span class="inline-flex h-11 w-11 items-center justify-center rounded bg-brand text-sm font-semibold text-white">AS</span>
+            @endif
             <span>
-                <span class="block text-base font-semibold">{{ config('asl.company.legal_name') }}</span>
+                <span class="block text-base font-semibold">AHMAD SOLUTION LTD</span>
                 <span class="block text-sm text-muted">Business management</span>
             </span>
         </div>

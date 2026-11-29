@@ -490,7 +490,7 @@ class DocumentVerificationTest extends TestCase
 
     private function assertHeaderRule(string $html, string $before, string $after): void
     {
-        $rule = 'border-top: 1px solid #007BFF; border-bottom: 1px solid #000000';
+        $rule = 'border-top: 1px solid #007BFF; margin: 0; padding: 0; line-height: 0; font-size: 0; height: 0;"></div><div style="border-top: 1px solid #000000; margin: 0; padding: 0; line-height: 0; font-size: 0; height: 0;';
         $this->assertSame(1, substr_count($html, $rule));
         $beforeAt = strpos($html, $before);
         $ruleAt = strpos($html, $rule);
@@ -500,7 +500,6 @@ class DocumentVerificationTest extends TestCase
         $this->assertNotFalse($afterAt);
         $this->assertLessThan($ruleAt, $beforeAt);
         $this->assertLessThan($afterAt, $ruleAt);
-        $this->assertStringContainsString('height: 0; line-height: 0; font-size: 0;', $html);
     }
 
     public function test_download_names_keep_a_number_and_do_not_use_draft_pdf(): void

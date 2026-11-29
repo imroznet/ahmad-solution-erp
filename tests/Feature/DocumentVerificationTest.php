@@ -330,6 +330,112 @@ class DocumentVerificationTest extends TestCase
         $this->assertSame($restored, $this->codeFor('delivery_challan', (int) $challan->getKey()));
     }
 
+    public function test_every_pdf_places_a_double_rule_under_the_header(): void
+    {
+        $sales = $this->userWithRole('sales-executive');
+        $customer = $this->party();
+        $this->actingAs($sales)->post('/quotations', [
+            'party_id' => $customer->id,
+            'quotation_date' => '2026-11-01',
+            'valid_until' => '2026-12-01',
+            'lines' => [[
+                'description' => 'Network survey',
+                'unit' => 'job',
+                'quantity' => '1',
+                'unit_price' => '1000.00',
+            ]],
+        ])->assertRedirect();
+        $quotation = Quotation::query()->firstOrFail();
+        $revision = $quotation->currentRevision;
+        $this->assertInstanceOf(QuotationRevision::class, $revision);
+        $challan = DeliveryChallan::query()->create([
+            'quotation_id' => $quotation->id,
+            'quotation_revision_id' => $revision->id,
+            'status' => 'draft',
+            'challan_date' => '2026-11-21',
+            'party_legal_name' => 'Padma Engineering Ltd.',
+            'party_kind' => 'company',
+            'created_by' => $sales->id,
+        ]);
+        $invoice = CommercialInvoice::query()->create([
+            'quotation_id' => $quotation->id,
+            'quotation_revision_id' => $revision->id,
+            'status' => 'issued',
+            'invoice_date' => '2026-11-21',
+            'party_legal_name' => 'Padma Engineering Ltd.',
+            'party_kind' => 'company',
+            'tax_notice' => 'This is a commercial invoice.',
+            'tax_treatment' => 'excluded',
+            'subtotal' => '1000.00',
+            'total' => '1000.00',
+            'number' => 'CI-2026-0004',
+            'company_snapshot' => ['legal_name' => 'Issued Letterhead Ltd.', 'address_lines' => ['12 Green Road']],
+            'created_by' => $sales->id,
+        ]);
+        $mushak = MushakInvoice::query()->create([
+            'commercial_invoice_id' => $invoice->id,
+            'quotation_id' => $quotation->id,
+            'status' => 'draft',
+            'buyer_source' => 'invoice',
+            'document_date' => '2026-11-21',
+            'destination' => 'Dhaka',
+            'calculation_precision' => 2,
+            'rounding_method' => 'half_up',
+            'buyer_name' => 'Padma Engineering Ltd.',
+            'subtotal_base' => '1000.0000',
+            'total_vat' => '150.0000',
+            'total_final' => '1150.0000',
+            'created_by' => $sales->id,
+        ]);
+        $vds = VdsRecord::query()->create([
+            'direction' => 'withheld_from_us',
+            'status' => 'recorded',
+            'counterparty_name' => 'Padma Engineering Ltd.',
+            'taxable_basis' => '1000.0000',
+            'deducted_amount' => '50.0000',
+            'record_date' => '2026-11-21',
+            'created_by' => $sales->id,
+        ]);
+        $ait = AitRecord::query()->create([
+            'direction' => 'deducted_by_us',
+            'status' => 'draft',
+            'counterparty_name' => 'Supplier Ltd.',
+            'taxable_basis' => '500.0000',
+            'deducted_amount' => '25.0000',
+            'record_date' => '2026-11-21',
+            'created_by' => $sales->id,
+        ]);
+
+        $this->assertHeaderRule(
+            view('quotations.pdf', app(QuotationPdfRenderer::class)->viewData($quotation, $revision->load('lines')))->render(),
+            'QUOTATION',
+            '<h2>Customer</h2>',
+        );
+        $this->assertHeaderRule(
+            view('challans.pdf', app(DocumentPdfRenderer::class)->challanData($challan))->render(),
+            'Delivery challan',
+            'Padma Engineering Ltd.',
+        );
+        $this->assertHeaderRule(
+            view('invoices.pdf', app(DocumentPdfRenderer::class)->invoiceData($invoice))->render(),
+            'Commercial invoice',
+            'Padma Engineering Ltd.',
+        );
+        $mushakHtml = view('tax.mushak.pdf', app(TaxPdfRenderer::class)->mushakViewData($mushak))->render();
+        $this->assertHeaderRule($mushakHtml, 'MUSAK-6.3', 'Buyer name:');
+        $this->assertLessThan((int) strpos($mushakHtml, 'table class="form"'), (int) strpos($mushakHtml, 'border-top: 1px solid #007BFF'));
+        $this->assertHeaderRule(
+            view('tax.deductions.pdf', app(TaxPdfRenderer::class)->deductionViewData('vds', $vds))->render(),
+            'Internal VDS record',
+            'This is not an NBR certificate',
+        );
+        $this->assertHeaderRule(
+            view('tax.deductions.pdf', app(TaxPdfRenderer::class)->deductionViewData('ait', $ait))->render(),
+            'Internal AIT record',
+            'This is not an NBR certificate',
+        );
+    }
+
     public function test_the_letterhead_puts_the_name_beside_the_logo_and_the_mushak_note_is_gone(): void
     {
         $company = [
@@ -380,6 +486,21 @@ class DocumentVerificationTest extends TestCase
         $this->assertStringContainsString('line-height: 28px', $base);
         $this->assertStringContainsString('font-size: 10px', $base);
         $this->assertStringContainsString('font-size: 8px', $base);
+    }
+
+    private function assertHeaderRule(string $html, string $before, string $after): void
+    {
+        $rule = 'border-top: 1px solid #007BFF; border-bottom: 1px solid #000000';
+        $this->assertSame(1, substr_count($html, $rule));
+        $beforeAt = strpos($html, $before);
+        $ruleAt = strpos($html, $rule);
+        $afterAt = strpos($html, $after);
+        $this->assertNotFalse($beforeAt);
+        $this->assertNotFalse($ruleAt);
+        $this->assertNotFalse($afterAt);
+        $this->assertLessThan($ruleAt, $beforeAt);
+        $this->assertLessThan($afterAt, $ruleAt);
+        $this->assertStringContainsString('height: 0; line-height: 0; font-size: 0;', $html);
     }
 
     public function test_download_names_keep_a_number_and_do_not_use_draft_pdf(): void

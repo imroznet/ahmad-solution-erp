@@ -37,7 +37,8 @@
     </table>
     <p class="center title" style="white-space: nowrap;">Tax Invoice &nbsp;|&nbsp; কর চালানপত্র</p>
     <p class="center cite">[Rule 40, sub-rule (1), clauses (ga) and (cha)]</p>
-    <p class="center cite">[ বিধি ৪০ এর উপ-বিধি (১) এর দফা (গ) ও দফা (চ) দ্রষ্টব্য ]</p>
+    <p class="center cite" style="margin-bottom: 0;">[ বিধি ৪০ এর উপ-বিধি (১) এর দফা (গ) ও দফা (চ) দ্রষ্টব্য ]</p>
+    @include('pdf.header-rule')
 
     <div class="seller center">
         @if ($invoice->stringAttribute('status') === 'draft' && is_array($draftCompany ?? null))

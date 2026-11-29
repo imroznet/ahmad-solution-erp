@@ -9,7 +9,8 @@
     </style>
 </head>
 <body>
-    <h1>Internal {{ $title }} record</h1>
+    <h1 style="margin-bottom: 0;">Internal {{ $title }} record</h1>
+    @include('pdf.header-rule')
     <p>This is not an NBR certificate, not Mushak 6.6, and not a withholding-tax certificate. The amount was entered. It was not calculated from a rate and it is not output VAT.</p>
     <p>{{ $record->directionLabel() }}</p>
     <p>Other party: {{ $record->counterparty_name }}</p>

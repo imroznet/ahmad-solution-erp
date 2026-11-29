@@ -23,6 +23,9 @@
                 <p class="muted">{{ $challan->quotation?->number }}</p>
             </td>
         </tr>
+        <tr>
+            <td colspan="2" style="padding: 0; line-height: 0; font-size: 0;">@include('pdf.header-rule')</td>
+        </tr>
     </table>
 
     <h2>{{ $challan->party_legal_name }}</h2>
@@ -36,6 +39,7 @@
     <table class="sheet">
         <thead>
             <tr>
+                <th>#</th>
                 <th>Description</th>
                 <th>Unit</th>
                 <th class="right">Quantity</th>
@@ -44,6 +48,7 @@
         <tbody>
             @foreach ($challan->lines as $line)
                 <tr>
+                    <td>{{ $loop->iteration }}</td>
                     <td>{{ $line->description }}</td>
                     <td>{{ $line->unit }}</td>
                     <td class="right">{{ $line->quantityLabel() }}</td>

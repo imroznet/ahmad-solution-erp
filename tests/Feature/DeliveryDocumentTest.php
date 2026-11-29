@@ -424,6 +424,39 @@ class DeliveryDocumentTest extends TestCase
         $this->assertSame(0, CommercialInvoiceLine::query()->count());
     }
 
+    public function test_a_challan_pdf_numbers_its_lines_in_order(): void
+    {
+        [$sales, $manager, $customer] = $this->team();
+        $quotation = $this->acceptedQuotation($sales, $manager, $customer, [
+            'lines' => [
+                ['description' => 'Cable pull', 'unit' => 'metre', 'quantity' => '10', 'unit_price' => '20.00'],
+                ['description' => 'Switch', 'unit' => 'pcs', 'quantity' => '4', 'unit_price' => '15.00'],
+                ['description' => 'Labour', 'unit' => 'job', 'quantity' => '1', 'unit_price' => '100.00'],
+            ],
+        ]);
+        $quotation->load('currentRevision.lines');
+        $source = $quotation->currentRevision?->lines;
+        $this->assertNotNull($source);
+        $this->assertCount(3, $source);
+
+        $this->actingAs($sales)->post('/challans', [
+            'quotation_id' => $quotation->id,
+            'challan_date' => '2026-11-04',
+            'lines' => $source->map(fn (QuotationLine $line): array => [
+                'quotation_line_id' => $line->id,
+                'quantity' => '1',
+            ])->all(),
+        ])->assertRedirect();
+
+        $draft = DeliveryChallan::query()->orderByDesc('id')->firstOrFail();
+        $draftHtml = view('challans.pdf', app(DocumentPdfRenderer::class)->challanData($draft))->render();
+        $this->assertChallanSerial($draftHtml);
+
+        $this->actingAs($sales)->post(route('challans.issue', $draft))->assertRedirect();
+        $issuedHtml = view('challans.pdf', app(DocumentPdfRenderer::class)->challanData($draft->fresh() ?? $draft))->render();
+        $this->assertChallanSerial($issuedHtml);
+    }
+
     /**
      * @return array{0: User, 1: User, 2: Party}
      */
@@ -491,6 +524,19 @@ class DeliveryDocumentTest extends TestCase
         $this->assertStringContainsString('<p class="letterhead-name">Logo Letterhead Ltd.</p>', $legacy);
         $this->assertStringNotContainsString('height: 28px; width: auto', $legacy);
         $this->assertSame(1, substr_count($legacy, '<img'));
+    }
+
+    private function assertChallanSerial(string $html): void
+    {
+        $this->assertMatchesRegularExpression(
+            '/<th>#<\/th>\s*<th>Description<\/th>\s*<th>Unit<\/th>\s*<th class="right">Quantity<\/th>/',
+            $html,
+        );
+        $this->assertMatchesRegularExpression('/<td>1<\/td>\s*<td>Cable pull<\/td>\s*<td>metre<\/td>/', $html);
+        $this->assertMatchesRegularExpression('/<td>2<\/td>\s*<td>Switch<\/td>\s*<td>pcs<\/td>/', $html);
+        $this->assertMatchesRegularExpression('/<td>3<\/td>\s*<td>Labour<\/td>\s*<td>job<\/td>/', $html);
+        $this->assertLessThan((int) strpos($html, '<td>2</td>'), (int) strpos($html, '<td>1</td>'));
+        $this->assertLessThan((int) strpos($html, '<td>3</td>'), (int) strpos($html, '<td>2</td>'));
     }
 
     private function png(int $red, int $green, int $blue): string

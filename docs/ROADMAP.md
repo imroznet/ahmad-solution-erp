@@ -274,6 +274,18 @@ Not done, and not claimed:
 - An NBR filing, Mushak 6.6, or a change to the VAT posting
 - A staging upload. This branch does not upload to cPanel
 
+## Login mark, challan serial, and PDF separator
+
+Done in this branch:
+
+- The guest layout used by sign-in, the password-reset request, and choosing a new password shows the live company-profile logo, the same file the PDF letterhead reads. The mark is 44px tall and keeps its aspect ratio. With no stored logo the green AS badge stays. The name on that layout reads AHMAD SOLUTION LTD. The subtitle stays "Business management". The browser tab still uses the configured legal name. The config value and the authenticated layout are unchanged
+- The delivery challan PDF lines table starts with a # column, matching the quotation PDF. The invoice PDF has no serial column. Rows are numbered 1, 2, 3 in the order the lines print. Description, Unit, and Quantity stay as they were. The on-screen challan page is unchanged
+- Quotation, delivery challan, commercial invoice, Mushak 6.3, VDS, and AIT PDFs draw one horizontal double rule under the header: 1px #007BFF over 1px black, on the same edge so the lines touch. It spans the content width. The Mushak rule sits under the official-form header, and the form table is unchanged. The page margin stays 10mm
+
+Not done, and not claimed:
+
+- A staging upload. This branch does not upload to cPanel
+
 ## Milestone 8 — mail and operations
 
 - SMTP delivery status, failure log, and retry

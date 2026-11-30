@@ -39,7 +39,7 @@ final class MushakWriter
 
     public function start(User $actor, CommercialInvoice $invoice): MushakInvoice
     {
-        $invoice->loadMissing(['lines', 'quotation']);
+        $invoice->loadMissing(['lines', 'quotation', 'revision']);
         $this->assertSourceInvoice($invoice);
 
         $mushak = DB::transaction(function () use ($actor, $invoice): MushakInvoice {
@@ -62,8 +62,10 @@ final class MushakWriter
                 'created_by' => $actor->id,
             ]);
 
+            $vatRate = $this->sourceVatRate($invoice);
+
             foreach ($invoice->lines as $line) {
-                $this->makeLine($document, $line);
+                $this->makeLine($document, $line, $actor, $vatRate);
             }
 
             $this->buyerFromInvoice($document, $invoice);
@@ -253,10 +255,10 @@ final class MushakWriter
         }
     }
 
-    private function makeLine(MushakInvoice $document, CommercialInvoiceLine $line): void
+    private function makeLine(MushakInvoice $document, CommercialInvoiceLine $line, User $actor, ?string $vatRate): void
     {
         $description = $line->stringAttribute('description');
-        MushakInvoiceLine::query()->create([
+        $attributes = [
             'mushak_invoice_id' => $document->id,
             'commercial_invoice_line_id' => $line->id,
             'quotation_line_id' => $line->quotation_line_id,
@@ -269,9 +271,32 @@ final class MushakWriter
             'source_unit_price' => $line->decimalAttribute('unit_price'),
             'source_line_total' => $line->decimalAttribute('line_total'),
             'base_amount' => $this->scaleSource($line->decimalAttribute('line_total')),
+            'vat_rate_percent' => $vatRate,
             'adjustment_amount' => '0.0000',
             'residual_applied' => false,
-        ]);
+        ];
+
+        if ($vatRate !== null) {
+            // The rate came from the quotation behind the commercial
+            // invoice, brought in by the person who prepared the Mushak.
+            // A later manual change re-stamps the fields on save.
+            $attributes['rate_entered_by'] = $actor->id;
+            $attributes['rate_entered_at'] = now();
+        }
+
+        MushakInvoiceLine::query()->create($attributes);
+    }
+
+    /**
+     * The VAT percentage from the quotation revision the commercial
+     * invoice was built on. Null when the quotation has no rate, so
+     * the Mushak lines stay blank and the user types the rate.
+     */
+    private function sourceVatRate(CommercialInvoice $invoice): ?string
+    {
+        $rate = $invoice->revision?->getAttribute('vat_rate_percent');
+
+        return is_string($rate) && $rate !== '' ? $rate : null;
     }
 
     /**

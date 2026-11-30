@@ -328,28 +328,37 @@ final class MushakWriter
         }
 
         $baseTotal = Decimal::zero();
-        $largestId = null;
-        $largestTotal = null;
+        $lines = $invoice->lines;
 
-        foreach ($invoice->lines as $line) {
+        if ($lines->isEmpty()) {
+            return [];
+        }
+
+        // The invoice has lines, so a largest line exists. Start from the
+        // first line and keep the largest total seen.
+        $largest = $lines->firstOrFail();
+        $largestTotal = Decimal::of($largest->decimalAttribute('line_total'));
+        $baseTotal = $baseTotal->plus($largestTotal);
+
+        foreach ($lines->skip(1) as $line) {
             $total = Decimal::of($line->decimalAttribute('line_total'));
             $baseTotal = $baseTotal->plus($total);
 
-            if ($largestTotal === null || $total->compare($largestTotal) > 0) {
+            if ($total->compare($largestTotal) > 0) {
+                $largest = $line;
                 $largestTotal = $total;
-                $largestId = $line->id;
             }
         }
 
         $difference = Decimal::of($grossedBase)->minus($baseTotal);
 
-        if ($difference->isZero() || $difference->isNegative() || $largestId === null || $largestTotal === null) {
+        if ($difference->isZero() || $difference->isNegative()) {
             return [];
         }
 
         $grossedLargest = $largestTotal->plus($difference);
 
-        return [$largestId => (string) $grossedLargest->toScale(4, RoundingMode::HalfUp)];
+        return [$largest->id => (string) $grossedLargest->toScale(4, RoundingMode::HalfUp)];
     }
 
     /**

@@ -85,13 +85,6 @@ final class SignatureSealImage
             $signatureWidth = imagesx($signature);
             $signatureHeight = imagesy($signature);
 
-            if ($sealWidth <= 0 || $sealHeight <= 0 || $signatureWidth <= 0 || $signatureHeight <= 0) {
-                imagedestroy($seal);
-                imagedestroy($signature);
-
-                return null;
-            }
-
             $targetWidth = (int) round($sealWidth * self::SIGNATURE_WIDTH_SHARE);
             $targetHeight = (int) round($signatureHeight * $targetWidth / $signatureWidth);
 

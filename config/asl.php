@@ -25,6 +25,9 @@ return [
         'logo_max_kilobytes' => (int) env('LOGO_MAX_KILOBYTES', 2048),
         'logo_extensions' => ['jpg', 'jpeg', 'png'],
         'logo_mimes' => ['image/jpeg', 'image/png'],
+        'signature_max_kilobytes' => (int) env('SIGNATURE_MAX_KILOBYTES', 2048),
+        'signature_extensions' => ['png'],
+        'signature_mimes' => ['image/png'],
     ],
 
     /*

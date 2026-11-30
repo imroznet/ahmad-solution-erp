@@ -91,7 +91,29 @@ final class QuotationPdfRenderer
 
     public function logoDataUri(): ?string
     {
-        $stored = $this->readLiveLogo();
+        $stored = $this->readLiveImage('logo_path', 'company-logo/');
+
+        if ($stored === null) {
+            return null;
+        }
+
+        return 'data:'.$stored['mime'].';base64,'.base64_encode($stored['bytes']);
+    }
+
+    public function signatureDataUri(): ?string
+    {
+        $stored = $this->readLiveImage('signature_path', 'company-signature/');
+
+        if ($stored === null) {
+            return null;
+        }
+
+        return 'data:'.$stored['mime'].';base64,'.base64_encode($stored['bytes']);
+    }
+
+    public function sealDataUri(): ?string
+    {
+        $stored = $this->readLiveImage('seal_path', 'company-seal/');
 
         if ($stored === null) {
             return null;
@@ -108,14 +130,43 @@ final class QuotationPdfRenderer
      */
     public function snapshotLogo(): ?array
     {
-        $stored = $this->readLiveLogo();
+        return $this->snapshotImage($this->readLiveImage('logo_path', 'company-logo/'), 'company-logo-snapshots');
+    }
 
+    /**
+     * Copies the live signature onto the private disk under a content hash.
+     * Replacing or deleting the company profile file does not change this copy.
+     *
+     * @return array{path: string, mime: string}|null
+     */
+    public function snapshotSignature(): ?array
+    {
+        return $this->snapshotImage($this->readLiveImage('signature_path', 'company-signature/'), 'company-signature-snapshots');
+    }
+
+    /**
+     * Copies the live seal onto the private disk under a content hash.
+     * Replacing or deleting the company profile file does not change this copy.
+     *
+     * @return array{path: string, mime: string}|null
+     */
+    public function snapshotSeal(): ?array
+    {
+        return $this->snapshotImage($this->readLiveImage('seal_path', 'company-seal/'), 'company-seal-snapshots');
+    }
+
+    /**
+     * @param  array{bytes: string, extension: string, mime: string}|null  $stored
+     * @return array{path: string, mime: string}|null
+     */
+    private function snapshotImage(?array $stored, string $directory): ?array
+    {
         if ($stored === null) {
             return null;
         }
 
         $hash = hash('sha256', $stored['bytes']);
-        $path = 'company-logo-snapshots/'.$hash.'.'.$stored['extension'];
+        $path = $directory.'/'.$hash.'.'.$stored['extension'];
         $disk = Storage::disk('local');
 
         if (! $disk->exists($path) && $disk->put($path, $stored['bytes']) !== true) {
@@ -133,9 +184,33 @@ final class QuotationPdfRenderer
      */
     public function logoDataUriFromSnapshot(array $logo): ?string
     {
-        $path = $logo['path'] ?? null;
+        return $this->imageDataUriFromSnapshot($logo, 'company-logo-snapshots', 'png|jpe?g');
+    }
 
-        if (! is_string($path) || preg_match('#^company-logo-snapshots/[a-f0-9]{64}\.(png|jpe?g)$#', $path) !== 1) {
+    /**
+     * @param  array<string, mixed>  $signature
+     */
+    public function signatureDataUriFromSnapshot(array $signature): ?string
+    {
+        return $this->imageDataUriFromSnapshot($signature, 'company-signature-snapshots', 'png');
+    }
+
+    /**
+     * @param  array<string, mixed>  $seal
+     */
+    public function sealDataUriFromSnapshot(array $seal): ?string
+    {
+        return $this->imageDataUriFromSnapshot($seal, 'company-seal-snapshots', 'png');
+    }
+
+    /**
+     * @param  array<string, mixed>  $image
+     */
+    private function imageDataUriFromSnapshot(array $image, string $directory, string $extensions): ?string
+    {
+        $path = $image['path'] ?? null;
+
+        if (! is_string($path) || preg_match('#^'.preg_quote($directory, '#').'/[a-f0-9]{64}\.('.$extensions.')$#', $path) !== 1) {
             return null;
         }
 
@@ -159,12 +234,12 @@ final class QuotationPdfRenderer
     /**
      * @return array{bytes: string, extension: string, mime: string}|null
      */
-    private function readLiveLogo(): ?array
+    private function readLiveImage(string $attribute, string $prefix): ?array
     {
         $profile = CompanyProfile::primary();
-        $path = $profile?->getAttribute('logo_path');
+        $path = $profile?->getAttribute($attribute);
 
-        if (! is_string($path) || ! str_starts_with($path, 'company-logo/') || str_contains($path, '..')) {
+        if (! is_string($path) || ! str_starts_with($path, $prefix) || str_contains($path, '..')) {
             return null;
         }
 

@@ -2,6 +2,7 @@
 
 namespace App\Tax;
 
+use App\Documents\CompanySnapshot;
 use App\Documents\MpdfFactory;
 use App\Documents\PdfDownloadName;
 use App\Models\MushakInvoice;
@@ -19,6 +20,7 @@ final class TaxPdfRenderer
     public function __construct(
         private readonly MpdfFactory $pdf,
         private readonly QuotationPdfRenderer $letterhead,
+        private readonly CompanySnapshot $companies,
         private readonly VerificationMark $verification,
     ) {}
 
@@ -40,11 +42,19 @@ final class TaxPdfRenderer
     public function mushakViewData(MushakInvoice $invoice): array
     {
         $invoice->loadMissing(['lines', 'commercialInvoice']);
+        $draft = $invoice->stringAttribute('status') === 'draft';
+        $snapshot = $draft ? null : $invoice->getAttribute('seller_snapshot');
 
         return [
             'invoice' => $invoice,
             'lines' => $invoice->lines,
-            'draftCompany' => $invoice->stringAttribute('status') === 'draft' ? $this->letterhead->letterhead() : null,
+            'draftCompany' => $draft ? $this->letterhead->letterhead() : null,
+            'signatureDataUri' => $draft
+                ? $this->letterhead->signatureDataUri()
+                : $this->companies->signatureDataUri(is_array($snapshot) ? $snapshot : null),
+            'sealDataUri' => $draft
+                ? $this->letterhead->sealDataUri()
+                : $this->companies->sealDataUri(is_array($snapshot) ? $snapshot : null),
             'verification' => $this->verification->for($invoice),
         ];
     }

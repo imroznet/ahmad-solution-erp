@@ -19,6 +19,18 @@
                 @else
                     <div class="flex h-28 w-28 items-center justify-center rounded border border-line bg-white text-sm text-muted">No logo</div>
                 @endif
+                <p class="mt-4 text-sm font-medium">Authorised signature</p>
+                @if ($profile->signature_path)
+                    <img src="{{ route('company.signature') }}" alt="Authorised signature" class="mt-2 h-16 w-auto rounded border border-line bg-white object-contain">
+                @else
+                    <div class="mt-2 flex h-16 w-28 items-center justify-center rounded border border-line bg-white text-sm text-muted">No signature</div>
+                @endif
+                <p class="mt-4 text-sm font-medium">Company seal</p>
+                @if ($profile->seal_path)
+                    <img src="{{ route('company.seal') }}" alt="Company seal" class="mt-2 h-16 w-auto rounded border border-line bg-white object-contain">
+                @else
+                    <div class="mt-2 flex h-16 w-28 items-center justify-center rounded border border-line bg-white text-sm text-muted">No seal</div>
+                @endif
             </div>
             <dl class="grid gap-4 sm:grid-cols-2">
                 <div>

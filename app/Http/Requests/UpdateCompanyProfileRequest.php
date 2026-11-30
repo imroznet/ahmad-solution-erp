@@ -40,6 +40,8 @@ class UpdateCompanyProfileRequest extends FormRequest
             'legal_name' => trim((string) $this->input('legal_name')),
             'currency_code' => strtoupper(trim((string) $this->input('currency_code', 'BDT'))),
             'remove_logo' => $this->boolean('remove_logo'),
+            'remove_signature' => $this->boolean('remove_signature'),
+            'remove_seal' => $this->boolean('remove_seal'),
         ]);
     }
 
@@ -49,12 +51,17 @@ class UpdateCompanyProfileRequest extends FormRequest
     public function rules(): array
     {
         $logoMax = (int) config('asl.documents.logo_max_kilobytes');
+        $signatureMax = (int) config('asl.documents.signature_max_kilobytes');
 
         return [
             'legal_name' => ['required', 'string', 'max:200'],
             'trading_name' => ['nullable', 'string', 'max:200'],
             'logo' => ['nullable', 'file', 'max:'.$logoMax, 'mimes:jpg,jpeg,png'],
             'remove_logo' => ['boolean'],
+            'signature' => ['nullable', 'file', 'max:'.$signatureMax, 'mimes:png'],
+            'remove_signature' => ['boolean'],
+            'seal' => ['nullable', 'file', 'max:'.$signatureMax, 'mimes:png'],
+            'remove_seal' => ['boolean'],
             'rjsc_registration_number' => ['nullable', 'string', 'max:60'],
             'incorporation_date' => ['nullable', 'date', 'before_or_equal:today'],
             'business_type' => ['nullable', 'string', 'max:120'],

@@ -189,6 +189,7 @@ class TaxModuleTest extends TestCase
         $customer = $this->party();
         $this->company('123456789-0001');
         $quotation = $this->acceptedQuotation($sales, $manager, $customer, [
+            'tax_treatment' => 'included',
             'vat_rate_percent' => '15',
             'tax_rate_percent' => '5',
         ]);

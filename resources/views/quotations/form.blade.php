@@ -207,7 +207,6 @@
                 <div class="flex justify-between gap-3"><dt>Tax</dt><dd data-tax-display="tax_display">—</dd></div>
                 <div class="flex justify-between gap-3"><dt>Adjustment</dt><dd data-tax-display="adjustment_display">—</dd></div>
                 <div class="flex justify-between gap-3 font-medium sm:col-span-2"><dt>Total</dt><dd data-tax-display="total_display">—</dd></div>
-                <div class="flex justify-between gap-3 font-medium sm:col-span-2" x-show="treatment === 'included'"><dt>Net payable</dt><dd data-tax-display="net_payable_display">—</dd></div>
             </dl>
             <p data-tax-note class="mt-2 text-xs text-muted"></p>
             <p class="mt-1 text-xs text-muted">The server calculates these amounts. The page does not. Quotation tax uses 2 decimal places, half up, the same rule as the line totals.</p>

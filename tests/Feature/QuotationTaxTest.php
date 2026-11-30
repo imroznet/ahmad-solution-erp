@@ -132,7 +132,8 @@ class QuotationTaxTest extends TestCase
         $this->assertStringContainsString('5%', $html);
         $this->assertStringContainsString('Grossed-up base', $html);
         $this->assertStringContainsString('1,053.00', $html);
-        $this->assertStringContainsString('Net payable', $html);
+        $this->assertStringNotContainsString('Net payable', $html);
+        $this->assertStringNotContainsString('Less: Tax deducted', $html);
         $this->assertStringContainsString('Round figure', $html);
         $this->assertStringContainsString('letterhead-name', $html);
     }

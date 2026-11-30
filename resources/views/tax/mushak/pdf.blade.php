@@ -21,9 +21,7 @@
         .sign-label { width: 95px; white-space: nowrap; vertical-align: bottom; }
         .sign-images { text-align: center; vertical-align: bottom; }
         .sign-rule { border-bottom: 1px solid #111111; height: 14px; }
-        .seal { position: relative; width: 110px; margin: 4px auto 0; }
-        .seal-image { width: 110px; height: auto; }
-        .signature-image { position: absolute; left: 25px; top: 12px; width: 60px; height: auto; }
+        .signature-seal-image { width: 110px; height: auto; }
         .footnote { margin-top: 6px; }
         .note { margin-top: 8px; border: 1px solid #222; padding: 6px; }
     </style>
@@ -156,20 +154,11 @@
         <p>Name: {{ $invoice->responsible_name }}</p>
         <p>Designation: {{ $invoice->responsible_designation }}</p>
         <table class="sign-area">
-            @if (! empty($sealDataUri ?? null) || ! empty($signatureDataUri ?? null))
+            @if (! empty($signatureSealDataUri ?? null))
                 <tr>
                     <td class="sign-label"></td>
                     <td class="sign-images">
-                        @if (! empty($sealDataUri ?? null) && ! empty($signatureDataUri ?? null))
-                            <div class="seal">
-                                <img class="seal-image" src="{{ $sealDataUri }}" alt="Seal">
-                                <img class="signature-image" src="{{ $signatureDataUri }}" alt="Signature">
-                            </div>
-                        @elseif (! empty($sealDataUri ?? null))
-                            <img src="{{ $sealDataUri }}" alt="Seal" style="width: 110px; height: auto; margin-top: 4px;">
-                        @elseif (! empty($signatureDataUri ?? null))
-                            <img src="{{ $signatureDataUri }}" alt="Signature" style="width: 60px; height: auto; margin-top: 4px;">
-                        @endif
+                        <img class="signature-seal-image" src="{{ $signatureSealDataUri }}" alt="Signature and seal">
                     </td>
                 </tr>
             @endif

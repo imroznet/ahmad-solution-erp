@@ -2,6 +2,7 @@
 
 namespace App\Tax;
 
+use App\Documents\SignatureSealImage;
 use App\Models\MushakInvoice;
 use App\Models\MushakInvoiceLine;
 use Illuminate\Support\Collection;
@@ -28,7 +29,7 @@ final class MushakSample
     public const SIGNATURE_DATA_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC';
 
     /**
-     * @return array{invoice: MushakInvoice, lines: Collection<int, MushakInvoiceLine>, draftCompany: array{legal_name: string, bin: string, address: list<string>}, signatureDataUri: string, sealDataUri: string}
+     * @return array{invoice: MushakInvoice, lines: Collection<int, MushakInvoiceLine>, draftCompany: array{legal_name: string, bin: string, address: list<string>}, signatureSealDataUri: string}
      */
     public function viewData(): array
     {
@@ -71,8 +72,7 @@ final class MushakSample
                 'bin' => '000000000-0000',
                 'address' => ['12 Green Road, Dhanmondi, Dhaka'],
             ],
-            'signatureDataUri' => self::SIGNATURE_DATA_URI,
-            'sealDataUri' => self::SEAL_DATA_URI,
+            'signatureSealDataUri' => (string) SignatureSealImage::composite(self::SEAL_DATA_URI, self::SIGNATURE_DATA_URI),
         ];
     }
 }

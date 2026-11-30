@@ -494,10 +494,8 @@ class TaxModuleTest extends TestCase
         $this->assertMatchesRegularExpression('#^company-seal-snapshots/[a-f0-9]{64}\\.png$#', (string) ($snapshot['seal']['path'] ?? ''));
 
         $viewData = app(TaxPdfRenderer::class)->mushakViewData($mushak->fresh() ?? $mushak);
-        $this->assertStringStartsWith('data:image/png;base64,', (string) $viewData['signatureDataUri']);
-        $this->assertStringStartsWith('data:image/png;base64,', (string) $viewData['sealDataUri']);
-        $issuedSignature = $viewData['signatureDataUri'];
-        $issuedSeal = $viewData['sealDataUri'];
+        $this->assertStringStartsWith('data:image/png;base64,', (string) $viewData['signatureSealDataUri']);
+        $issuedSignatureSeal = $viewData['signatureSealDataUri'];
 
         // Replacing the profile images does not rewrite the issued Mushak.
         $this->actingAs($admin)->put('/company/profile', [
@@ -512,8 +510,7 @@ class TaxModuleTest extends TestCase
         $after = $mushak->fresh() ?? $mushak;
         $this->assertSame($snapshot, $after->getAttribute('seller_snapshot'));
         $viewData = app(TaxPdfRenderer::class)->mushakViewData($after);
-        $this->assertSame($issuedSignature, $viewData['signatureDataUri']);
-        $this->assertSame($issuedSeal, $viewData['sealDataUri']);
+        $this->assertSame($issuedSignatureSeal, $viewData['signatureSealDataUri']);
     }
 
     public function test_permissions_hide_tax_documents_and_custom_grants_survive_the_installer(): void

@@ -43,6 +43,8 @@ describe('quotation tax preview', () => {
 
         assert.equal(sent, 0);
         assert.equal(applied[0].total_display, '—');
+        assert.equal(applied[0].grossed_base_display, '—');
+        assert.equal(applied[0].net_payable_display, '—');
     });
 
     it('writes the server display strings and does not pass a percentage through', async () => {
@@ -54,10 +56,12 @@ describe('quotation tax preview', () => {
                 ok: true,
                 payload: {
                     base_display: '৳1,000.00',
-                    vat_display: '৳150.00',
-                    tax_display: 'Not calculated',
+                    grossed_base_display: '৳1,053.00',
+                    vat_display: '৳157.95',
+                    tax_display: '৳52.65',
                     adjustment_display: '৳0.00',
-                    total_display: '৳1,150.00',
+                    total_display: '৳1,210.95',
+                    net_payable_display: '৳1,158.30',
                     notice: 'typed',
                     vat_rate_percent: '15',
                 },
@@ -71,10 +75,12 @@ describe('quotation tax preview', () => {
 
         assert.deepEqual(applied, [{
             base_display: '৳1,000.00',
-            vat_display: '৳150.00',
-            tax_display: 'Not calculated',
+            grossed_base_display: '৳1,053.00',
+            vat_display: '৳157.95',
+            tax_display: '৳52.65',
             adjustment_display: '৳0.00',
-            total_display: '৳1,150.00',
+            total_display: '৳1,210.95',
+            net_payable_display: '৳1,158.30',
         }]);
         assert.equal(Object.hasOwn(applied[0], 'vat_rate_percent'), false);
         assert.deepEqual(notes, ['typed']);

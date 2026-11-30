@@ -40,7 +40,9 @@ use LogicException;
     'tax_notice',
     'tax_treatment',
     'subtotal',
+    'grossed_base',
     'total',
+    'net_payable',
     'vat_rate_percent',
     'tax_rate_percent',
     'vat_amount',
@@ -106,7 +108,9 @@ class QuotationRevision extends Model
             'billing_address' => 'array',
             'shipping_address' => 'array',
             'subtotal' => 'decimal:2',
+            'grossed_base' => 'decimal:2',
             'total' => 'decimal:2',
+            'net_payable' => 'decimal:2',
             'vat_rate_percent' => 'decimal:4',
             'tax_rate_percent' => 'decimal:4',
             'vat_amount' => 'decimal:2',
@@ -195,6 +199,26 @@ class QuotationRevision extends Model
     public function subtotalMoney(): Money
     {
         return Money::of($this->decimalAttribute('subtotal'), $this->currencyCode());
+    }
+
+    /**
+     * The grossed-up base stored at pricing time, or null on a revision
+     * priced before the gross-up (including an excluding revision, which
+     * stores no tax). Views hide the row when this is null or equal to
+     * the subtotal, so an old revision prints exactly as it did.
+     */
+    public function grossedBaseMoney(): ?Money
+    {
+        $value = $this->nullableDecimal('grossed_base');
+
+        return $value === null ? null : Money::of($value, $this->currencyCode());
+    }
+
+    public function netPayableMoney(): ?Money
+    {
+        $value = $this->nullableDecimal('net_payable');
+
+        return $value === null ? null : Money::of($value, $this->currencyCode());
     }
 
     public function taxTreatmentLabel(): string

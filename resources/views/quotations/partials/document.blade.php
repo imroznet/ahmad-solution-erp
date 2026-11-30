@@ -82,6 +82,12 @@
                     <td colspan="5" class="py-2 pr-3 text-right font-medium">Base</td>
                     <td class="py-2 text-right">{{ $revision->subtotalMoney()->format() }}</td>
                 </tr>
+                @if ($revision->nullableDecimal('grossed_base') !== null && $revision->nullableDecimal('grossed_base') !== $revision->decimalAttribute('subtotal'))
+                    <tr>
+                        <td colspan="5" class="py-1 pr-3 text-right text-muted">Grossed-up base</td>
+                        <td class="py-1 text-right">{{ $revision->grossedBaseMoney()?->format() }}</td>
+                    </tr>
+                @endif
                 <tr>
                     <td colspan="5" class="py-1 pr-3 text-right text-muted">VAT{{ $revision->typedRate('vat_rate_percent') ? ' '.$revision->typedRate('vat_rate_percent').'%' : '' }}</td>
                     <td class="py-1 text-right">{{ $revision->nullableDecimal('vat_amount') === null ? 'Not calculated' : \App\Support\Money::of($revision->nullableDecimal('vat_amount'), $revision->stringAttribute('currency_code') ?: 'BDT')->format() }}</td>
@@ -98,6 +104,16 @@
                     <td colspan="5" class="py-2 pr-3 text-right font-medium">Total ({{ $revision->taxTreatmentLabel() }})</td>
                     <td class="py-2 text-right font-semibold">{{ $money->format() }}</td>
                 </tr>
+                @if ($revision->nullableDecimal('tax_amount') !== null && $revision->nullableDecimal('net_payable') !== null)
+                    <tr>
+                        <td colspan="5" class="py-1 pr-3 text-right text-muted">Less: Tax deducted (TDS)</td>
+                        <td class="py-1 text-right">{{ \App\Support\Money::of($revision->nullableDecimal('tax_amount'), $revision->stringAttribute('currency_code') ?: 'BDT')->format() }}</td>
+                    </tr>
+                    <tr>
+                        <td colspan="5" class="py-2 pr-3 text-right font-medium">Net payable</td>
+                        <td class="py-2 text-right font-semibold">{{ $revision->netPayableMoney()?->format() }}</td>
+                    </tr>
+                @endif
             </tfoot>
         </table>
     </div>

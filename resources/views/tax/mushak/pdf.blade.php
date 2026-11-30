@@ -42,15 +42,15 @@
 
     <div class="seller center">
         @if ($invoice->stringAttribute('status') === 'draft' && is_array($draftCompany ?? null))
-            <p><strong>Name of the registered person/entity:</strong> {{ $draftCompany['legal_name'] }}</p>
-            <p><strong>BIN of the registered person/entity:</strong> {{ $draftCompany['bin'] ?: 'Missing' }}</p>
+            <p style="white-space: nowrap;">Name of the registered person/entity: {{ $draftCompany['legal_name'] }}</p>
+            <p style="white-space: nowrap;">BIN of the registered person/entity: {{ $draftCompany['bin'] ?: 'Missing' }}</p>
             <p>Address of issue:</p>
             @foreach ($draftCompany['address'] as $line)
                 <p class="letterhead-meta">{{ $line }}</p>
             @endforeach
         @else
-            <p><strong>Name of the registered person/entity:</strong> {{ $invoice->seller_legal_name ?: 'Captured from the company profile at issue' }}</p>
-            <p><strong>BIN of the registered person/entity:</strong> {{ $invoice->seller_bin ?: 'Missing' }}</p>
+            <p style="white-space: nowrap;">Name of the registered person/entity: {{ $invoice->seller_legal_name ?: 'Captured from the company profile at issue' }}</p>
+            <p style="white-space: nowrap;">BIN of the registered person/entity: {{ $invoice->seller_bin ?: 'Missing' }}</p>
             <p>Address of issue:</p>
             <p class="letterhead-meta">{!! nl2br(e($invoice->seller_address ?: '')) !!}</p>
         @endif

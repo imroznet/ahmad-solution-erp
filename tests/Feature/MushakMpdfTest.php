@@ -27,5 +27,7 @@ class MushakMpdfTest extends TestCase
         $this->assertStringContainsString('BIN of the registered person/entity:', $html);
         $this->assertStringContainsString('Ahmad Solution Ltd.', $html);
         $this->assertStringNotContainsString('<p>BIN:', $html);
+        $this->assertStringNotContainsString('<strong>Name of the registered person/entity:</strong>', $html);
+        $this->assertStringNotContainsString('<strong>BIN of the registered person/entity:</strong>', $html);
     }
 }

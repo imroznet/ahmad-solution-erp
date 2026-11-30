@@ -18,4 +18,16 @@ class MushakMpdfTest extends TestCase
         $this->assertStringStartsWith('%PDF-', $binary);
         $this->assertGreaterThan(1000, strlen($binary));
     }
+
+    public function test_mushak_pdf_labels_the_registered_person_and_bin(): void
+    {
+        $html = view('tax.mushak.pdf', app(MushakSample::class)->viewData())->render();
+
+        $this->assertStringContainsString('Name of the registered person/entity:', $html);
+        $this->assertStringContainsString('BIN of the registered person/entity:', $html);
+        $this->assertStringContainsString('Ahmad Solution Ltd.', $html);
+        $this->assertStringNotContainsString('<p>BIN:', $html);
+        $this->assertStringNotContainsString('<strong>Name of the registered person/entity:</strong>', $html);
+        $this->assertStringNotContainsString('<strong>BIN of the registered person/entity:</strong>', $html);
+    }
 }

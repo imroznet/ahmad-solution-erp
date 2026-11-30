@@ -21,8 +21,14 @@ final class MushakSample
 
     public const TAKA = '৳';
 
+    /** A 1x1 blue pixel: the sample seal. */
+    public const SEAL_DATA_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC';
+
+    /** A 1x1 black pixel: the sample signature. */
+    public const SIGNATURE_DATA_URI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC';
+
     /**
-     * @return array{invoice: MushakInvoice, lines: Collection<int, MushakInvoiceLine>, draftCompany: array{legal_name: string, bin: string, address: list<string>}}
+     * @return array{invoice: MushakInvoice, lines: Collection<int, MushakInvoiceLine>, draftCompany: array{legal_name: string, bin: string, address: list<string>}, signatureDataUri: string, sealDataUri: string}
      */
     public function viewData(): array
     {
@@ -65,6 +71,8 @@ final class MushakSample
                 'bin' => '000000000-0000',
                 'address' => ['12 Green Road, Dhanmondi, Dhaka'],
             ],
+            'signatureDataUri' => self::SIGNATURE_DATA_URI,
+            'sealDataUri' => self::SEAL_DATA_URI,
         ];
     }
 }

@@ -25,9 +25,12 @@ use App\Support\Decimal;
 use App\Tax\MushakWriter;
 use App\Tax\TaxModuleInstaller;
 use App\Tax\TaxModuleSql;
+use App\Tax\TaxPdfRenderer;
 use App\Tax\TaxRuleException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class TaxModuleTest extends TestCase
@@ -464,6 +467,53 @@ class TaxModuleTest extends TestCase
         $html = view('tax.deductions.pdf', ['kind' => 'vds', 'title' => 'VDS', 'record' => $vds->fresh()])->render();
         $this->assertStringNotContainsString('SECRET-NOTE', $html);
         $this->assertStringContainsString('not output VAT', $html);
+    }
+
+    public function test_issuing_a_mushak_snapshots_the_signature_and_seal(): void
+    {
+        Storage::fake('local');
+        [$sales, $manager, $accountant] = $this->team();
+        $customer = $this->party();
+        $this->company('123456789-0001');
+        $invoice = $this->issuedInvoice($sales, $manager, $customer);
+
+        $admin = $this->userWithRole('administrator');
+        $this->actingAs($admin)->put('/company/profile', [
+            'legal_name' => 'Issued Letterhead Ltd.',
+            'financial_year_starts_on' => '2025-07-01',
+            'financial_year_ends_on' => '2026-06-30',
+            'currency_code' => 'BDT',
+            'signature' => UploadedFile::fake()->image('signature.png', 40, 20),
+            'seal' => UploadedFile::fake()->image('seal.png', 40, 40),
+        ])->assertRedirect(route('company.show'));
+
+        $mushak = $this->issuedMushak($accountant, $invoice);
+        $snapshot = $mushak->getAttribute('seller_snapshot');
+        $this->assertIsArray($snapshot);
+        $this->assertMatchesRegularExpression('#^company-signature-snapshots/[a-f0-9]{64}\\.png$#', (string) ($snapshot['signature']['path'] ?? ''));
+        $this->assertMatchesRegularExpression('#^company-seal-snapshots/[a-f0-9]{64}\\.png$#', (string) ($snapshot['seal']['path'] ?? ''));
+
+        $viewData = app(TaxPdfRenderer::class)->mushakViewData($mushak->fresh() ?? $mushak);
+        $this->assertStringStartsWith('data:image/png;base64,', (string) $viewData['signatureDataUri']);
+        $this->assertStringStartsWith('data:image/png;base64,', (string) $viewData['sealDataUri']);
+        $issuedSignature = $viewData['signatureDataUri'];
+        $issuedSeal = $viewData['sealDataUri'];
+
+        // Replacing the profile images does not rewrite the issued Mushak.
+        $this->actingAs($admin)->put('/company/profile', [
+            'legal_name' => 'Issued Letterhead Ltd.',
+            'financial_year_starts_on' => '2025-07-01',
+            'financial_year_ends_on' => '2026-06-30',
+            'currency_code' => 'BDT',
+            'signature' => UploadedFile::fake()->image('signature.png', 60, 30),
+            'seal' => UploadedFile::fake()->image('seal.png', 60, 60),
+        ])->assertRedirect(route('company.show'));
+
+        $after = $mushak->fresh() ?? $mushak;
+        $this->assertSame($snapshot, $after->getAttribute('seller_snapshot'));
+        $viewData = app(TaxPdfRenderer::class)->mushakViewData($after);
+        $this->assertSame($issuedSignature, $viewData['signatureDataUri']);
+        $this->assertSame($issuedSeal, $viewData['sealDataUri']);
     }
 
     public function test_permissions_hide_tax_documents_and_custom_grants_survive_the_installer(): void

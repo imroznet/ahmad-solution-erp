@@ -15,6 +15,8 @@ use Illuminate\Support\Str;
     'legal_name',
     'trading_name',
     'logo_path',
+    'signature_path',
+    'seal_path',
     'rjsc_registration_number',
     'incorporation_date',
     'business_type',

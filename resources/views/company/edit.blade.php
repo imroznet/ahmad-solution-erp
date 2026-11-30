@@ -103,6 +103,34 @@
                     </label>
                 @endif
             </div>
+            <div class="sm:col-span-2">
+                <label for="signature" class="block text-sm font-medium">Authorised signature</label>
+                @if ($profile?->signature_path)
+                    <img src="{{ route('company.signature') }}" alt="Authorised signature" class="mt-2 h-16 w-auto rounded border border-line bg-white object-contain">
+                @endif
+                <input id="signature" name="signature" type="file" accept=".png,image/png" class="mt-1 block w-full text-sm">
+                <p class="mt-1 text-xs text-muted">PNG only, with a transparent background. Shown over the seal on the Mushak 6.3 PDF.</p>
+                @if ($profile?->signature_path)
+                    <label class="mt-2 flex items-center gap-2 text-sm">
+                        <input type="checkbox" name="remove_signature" value="1" @checked(old('remove_signature'))>
+                        Remove the current signature
+                    </label>
+                @endif
+            </div>
+            <div class="sm:col-span-2">
+                <label for="seal" class="block text-sm font-medium">Company seal</label>
+                @if ($profile?->seal_path)
+                    <img src="{{ route('company.seal') }}" alt="Company seal" class="mt-2 h-16 w-auto rounded border border-line bg-white object-contain">
+                @endif
+                <input id="seal" name="seal" type="file" accept=".png,image/png" class="mt-1 block w-full text-sm">
+                <p class="mt-1 text-xs text-muted">PNG only, with a transparent background. Shown under the signature on the Mushak 6.3 PDF.</p>
+                @if ($profile?->seal_path)
+                    <label class="mt-2 flex items-center gap-2 text-sm">
+                        <input type="checkbox" name="remove_seal" value="1" @checked(old('remove_seal'))>
+                        Remove the current seal
+                    </label>
+                @endif
+            </div>
         </div>
         <button type="submit" class="rounded bg-brand px-3 py-2 text-sm font-medium text-white hover:bg-brand-dark">Save profile</button>
     </form>

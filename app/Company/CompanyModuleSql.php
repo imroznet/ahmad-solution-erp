@@ -145,6 +145,8 @@ CREATE TABLE IF NOT EXISTS `company_profiles` (
   `legal_name` varchar(200) NOT NULL,
   `trading_name` varchar(200) DEFAULT NULL,
   `logo_path` varchar(255) DEFAULT NULL,
+  `signature_path` varchar(255) DEFAULT NULL,
+  `seal_path` varchar(255) DEFAULT NULL,
   `rjsc_registration_number` varchar(60) DEFAULT NULL,
   `incorporation_date` date DEFAULT NULL,
   `business_type` varchar(120) DEFAULT NULL,

@@ -291,6 +291,12 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/company/profile/logo', [CompanyProfileController::class, 'logo'])
         ->middleware('permission:company.view')
         ->name('company.logo');
+    Route::get('/company/profile/signature', [CompanyProfileController::class, 'signature'])
+        ->middleware('permission:company.view')
+        ->name('company.signature');
+    Route::get('/company/profile/seal', [CompanyProfileController::class, 'seal'])
+        ->middleware('permission:company.view')
+        ->name('company.seal');
 
     Route::get('/company/addresses', [CompanyAddressController::class, 'index'])
         ->middleware('permission:company.address.manage')

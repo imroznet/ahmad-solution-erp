@@ -22,23 +22,30 @@ final class PrivateFileStore
 
     public function store(UploadedFile $file, string $directory, bool $logo = false): StoredUpload
     {
-        if (! preg_match('/^(company-logo|company-documents\/[1-9][0-9]*)$/', $directory)) {
+        if (! preg_match('/^(company-logo|company-signature|company-seal|company-documents\/[1-9][0-9]*)$/', $directory)) {
             throw ValidationException::withMessages([
                 'files' => 'The upload directory is not allowed.',
             ]);
         }
 
+        $isSignature = $directory === 'company-signature' || $directory === 'company-seal';
         $original = $this->displayName($file->getClientOriginalName());
         $extension = strtolower((string) $file->getClientOriginalExtension());
         $allowedExtensions = $logo
             ? $this->stringList('asl.documents.logo_extensions')
-            : $this->stringList('asl.documents.extensions');
+            : ($isSignature
+                ? $this->stringList('asl.documents.signature_extensions')
+                : $this->stringList('asl.documents.extensions'));
         $allowedMimes = $logo
             ? $this->stringList('asl.documents.logo_mimes')
-            : $this->stringList('asl.documents.mimes');
+            : ($isSignature
+                ? $this->stringList('asl.documents.signature_mimes')
+                : $this->stringList('asl.documents.mimes'));
         $maxBytes = ($logo
             ? (int) config('asl.documents.logo_max_kilobytes')
-            : (int) config('asl.documents.max_kilobytes')) * 1024;
+            : ($isSignature
+                ? (int) config('asl.documents.signature_max_kilobytes')
+                : (int) config('asl.documents.max_kilobytes'))) * 1024;
 
         $parts = array_values(array_filter(explode('.', strtolower($original))));
 

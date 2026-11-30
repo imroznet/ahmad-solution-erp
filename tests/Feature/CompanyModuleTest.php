@@ -86,6 +86,57 @@ class CompanyModuleTest extends TestCase
         $this->get('/storage/'.$path)->assertNotFound();
     }
 
+    public function test_signature_and_seal_stay_on_the_private_disk(): void
+    {
+        Storage::fake('local');
+        $admin = $this->userWithRole('administrator');
+        $viewer = $this->userWithRole('viewer');
+
+        $this->actingAs($admin)->put('/company/profile', $this->profilePayload([
+            'signature' => UploadedFile::fake()->image('signature.png', 40, 20),
+            'seal' => UploadedFile::fake()->image('seal.png', 40, 40),
+        ]))->assertRedirect(route('company.show'));
+
+        $profile = CompanyProfile::query()->firstOrFail();
+        $signaturePath = (string) $profile->signature_path;
+        $sealPath = (string) $profile->seal_path;
+        $this->assertMatchesRegularExpression('#^company-signature/[0-9a-f-]{36}\\.png$#', $signaturePath);
+        $this->assertMatchesRegularExpression('#^company-seal/[0-9a-f-]{36}\\.png$#', $sealPath);
+        Storage::disk('local')->assertExists($signaturePath);
+        Storage::disk('local')->assertExists($sealPath);
+        $this->assertFileDoesNotExist(public_path($signaturePath));
+        $this->assertFileDoesNotExist(public_path($sealPath));
+
+        $this->actingAs($admin)->get(route('company.signature'))->assertOk();
+        $this->actingAs($admin)->get(route('company.seal'))->assertOk();
+        $this->actingAs($viewer)->get(route('company.signature'))->assertForbidden();
+        $this->actingAs($viewer)->get(route('company.seal'))->assertForbidden();
+        $this->get('/storage/'.$signaturePath)->assertNotFound();
+        $this->get('/storage/'.$sealPath)->assertNotFound();
+
+        // A JPEG is not a signature or a seal: both fields take PNG only.
+        $this->actingAs($admin)->put('/company/profile', $this->profilePayload([
+            'signature' => UploadedFile::fake()->create('signature.jpg', 100, 'image/jpeg'),
+        ]))->assertSessionHasErrors('signature');
+        $this->assertSame($signaturePath, (string) CompanyProfile::query()->firstOrFail()->signature_path);
+
+        // Removing both clears the paths and deletes the files.
+        $this->actingAs($admin)->put('/company/profile', $this->profilePayload([
+            'remove_signature' => '1',
+            'remove_seal' => '1',
+        ]))->assertRedirect(route('company.show'));
+
+        $profile = $profile->fresh() ?? $profile;
+        $this->assertNull($profile->signature_path);
+        $this->assertNull($profile->seal_path);
+        Storage::disk('local')->assertMissing($signaturePath);
+        Storage::disk('local')->assertMissing($sealPath);
+
+        $audit = AuditLog::query()->where('event', 'company_profile_updated')->latest('id')->firstOrFail();
+        $this->assertStringNotContainsString('signature_path', $audit->toJson());
+        $this->assertStringNotContainsString('seal_path', $audit->toJson());
+    }
+
     public function test_registered_and_corporate_addresses_stay_separate(): void
     {
         $admin = $this->userWithRole('administrator');

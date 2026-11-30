@@ -14,7 +14,7 @@ final class CompanySnapshot
     public function __construct(private readonly QuotationPdfRenderer $letterhead) {}
 
     /**
-     * @return array{legal_name: string, trading_name: ?string, tin: ?string, bin: ?string, email: ?string, phone: ?string, website: ?string, address_lines: list<string>, address_layout: string, logo: ?array{path: string, mime: string}}
+     * @return array{legal_name: string, trading_name: ?string, tin: ?string, bin: ?string, email: ?string, phone: ?string, website: ?string, address_lines: list<string>, address_layout: string, logo: ?array{path: string, mime: string}, signature: ?array{path: string, mime: string}, seal: ?array{path: string, mime: string}}
      */
     public function capture(): array
     {
@@ -31,6 +31,8 @@ final class CompanySnapshot
             'address_lines' => $live['address'],
             'address_layout' => $live['address_layout'],
             'logo' => $this->letterhead->snapshotLogo(),
+            'signature' => $this->letterhead->snapshotSignature(),
+            'seal' => $this->letterhead->snapshotSeal(),
         ];
     }
 
@@ -49,6 +51,40 @@ final class CompanySnapshot
         $logo = $snapshot['logo'] ?? null;
 
         return is_array($logo) ? $this->letterhead->logoDataUriFromSnapshot($logo) : null;
+    }
+
+    /**
+     * The signature stored at issue. A snapshot with no signature does not
+     * fall back to the file on the company profile.
+     *
+     * @param  array<string, mixed>|null  $snapshot
+     */
+    public function signatureDataUri(?array $snapshot): ?string
+    {
+        if (! is_array($snapshot)) {
+            return null;
+        }
+
+        $signature = $snapshot['signature'] ?? null;
+
+        return is_array($signature) ? $this->letterhead->signatureDataUriFromSnapshot($signature) : null;
+    }
+
+    /**
+     * The seal stored at issue. A snapshot with no seal does not fall back
+     * to the file on the company profile.
+     *
+     * @param  array<string, mixed>|null  $snapshot
+     */
+    public function sealDataUri(?array $snapshot): ?string
+    {
+        if (! is_array($snapshot)) {
+            return null;
+        }
+
+        $seal = $snapshot['seal'] ?? null;
+
+        return is_array($seal) ? $this->letterhead->sealDataUriFromSnapshot($seal) : null;
     }
 
     /**

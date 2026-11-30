@@ -64,7 +64,7 @@ class CompanyProfileController extends Controller
     public function update(UpdateCompanyProfileRequest $request, AuditLogger $audit, PrivateFileStore $files, FinancialYearCalendar $years): RedirectResponse
     {
         $actor = $this->actor($request->user());
-        $attributes = $request->safe()->except(['logo', 'remove_logo']);
+        $attributes = $request->safe()->except(['logo', 'remove_logo', 'signature', 'remove_signature', 'seal', 'remove_seal']);
         $before = [];
 
         try {
@@ -125,9 +125,61 @@ class CompanyProfileController extends Controller
             $profile->save();
         }
 
+        $signatureChange = 'unchanged';
+
+        if ($request->boolean('remove_signature') && is_string($profile->signature_path) && $profile->signature_path !== '') {
+            $files->delete($profile->signature_path);
+            $profile->signature_path = null;
+            $signatureChange = 'removed';
+        }
+
+        $signatureUpload = $request->file('signature');
+
+        if ($signatureUpload instanceof UploadedFile) {
+            $stored = $files->store($signatureUpload, 'company-signature');
+            $previous = $profile->signature_path;
+            $profile->signature_path = $stored->path;
+            $signatureChange = 'replaced';
+
+            if (is_string($previous) && $previous !== '' && $previous !== $stored->path) {
+                $files->delete($previous);
+            }
+        }
+
+        if ($profile->isDirty('signature_path')) {
+            $profile->save();
+        }
+
+        $sealChange = 'unchanged';
+
+        if ($request->boolean('remove_seal') && is_string($profile->seal_path) && $profile->seal_path !== '') {
+            $files->delete($profile->seal_path);
+            $profile->seal_path = null;
+            $sealChange = 'removed';
+        }
+
+        $sealUpload = $request->file('seal');
+
+        if ($sealUpload instanceof UploadedFile) {
+            $stored = $files->store($sealUpload, 'company-seal');
+            $previous = $profile->seal_path;
+            $profile->seal_path = $stored->path;
+            $sealChange = 'replaced';
+
+            if (is_string($previous) && $previous !== '' && $previous !== $stored->path) {
+                $files->delete($previous);
+            }
+        }
+
+        if ($profile->isDirty('seal_path')) {
+            $profile->save();
+        }
+
         $audit->record('company_profile_updated', $profile, oldValues: $before, newValues: [
             ...Arr::only($profile->toArray(), self::AUDIT_KEYS),
             'logo' => $logoChange,
+            'signature' => $signatureChange,
+            'seal' => $sealChange,
         ], actor: $actor);
 
         return redirect()->route('company.show')->with('status', 'Company profile saved.');
@@ -166,6 +218,40 @@ class CompanyProfileController extends Controller
         return Storage::disk('local')->response($path, 'company-logo', [
             'Content-Type' => $mime,
             'Content-Disposition' => 'inline; filename="company-logo"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function signature(): StreamedResponse
+    {
+        $user = $this->actor(request()->user());
+        abort_unless($user->hasPermission('company.view'), 403);
+
+        $profile = CompanyProfile::primary();
+        $path = $profile?->signature_path;
+        abort_unless(is_string($path) && str_starts_with($path, 'company-signature/') && ! str_contains($path, '..'), 404);
+        abort_unless(Storage::disk('local')->exists($path), 404);
+
+        return Storage::disk('local')->response($path, 'company-signature', [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => 'inline; filename="company-signature"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function seal(): StreamedResponse
+    {
+        $user = $this->actor(request()->user());
+        abort_unless($user->hasPermission('company.view'), 403);
+
+        $profile = CompanyProfile::primary();
+        $path = $profile?->seal_path;
+        abort_unless(is_string($path) && str_starts_with($path, 'company-seal/') && ! str_contains($path, '..'), 404);
+        abort_unless(Storage::disk('local')->exists($path), 404);
+
+        return Storage::disk('local')->response($path, 'company-seal', [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => 'inline; filename="company-seal"',
             'X-Content-Type-Options' => 'nosniff',
         ]);
     }

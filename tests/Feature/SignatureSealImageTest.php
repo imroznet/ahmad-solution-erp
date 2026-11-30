@@ -70,9 +70,6 @@ class SignatureSealImageTest extends TestCase
         return 'data:image/png;base64,'.base64_encode($png);
     }
 
-    /**
-     * @return \GdImage
-     */
     private function imageFromDataUri(string $dataUri): \GdImage
     {
         $bytes = base64_decode(substr($dataUri, strlen('data:image/png;base64,')), true);

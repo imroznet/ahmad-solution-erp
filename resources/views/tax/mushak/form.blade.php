@@ -1,6 +1,6 @@
 <x-layouts.app :title="'Edit '.$invoice->displayNumber()">
     <h1 class="text-xl font-semibold">Draft Mushak 6.3</h1>
-    <p class="mt-1 max-w-3xl text-sm text-muted">Type the VAT percentage yourself. It is not filled from a tax rule, a product, or 15%. A blank percentage does not calculate VAT. Final = base + VAT + adjustment. Supplementary duty, VDS, and AIT stay outside that formula. Amounts update as you type; the server calculates them, and saving calculates them again.</p>
+    <p class="mt-1 max-w-3xl text-sm text-muted">Each line's VAT percentage starts from the quotation behind the commercial invoice, where the quotation has one. Change any line yourself — it is never filled from a tax rule, a product, or 15%. A blank percentage does not calculate VAT. Final = base + VAT + adjustment. Supplementary duty, VDS, and AIT stay outside that formula. Amounts update as you type; the server calculates them, and saving calculates them again.</p>
     @if ($errors->any())
         <div role="alert" class="mt-4 rounded border border-red-200 bg-white px-3 py-2 text-sm text-red-800">
             <ul class="list-disc pl-5">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>

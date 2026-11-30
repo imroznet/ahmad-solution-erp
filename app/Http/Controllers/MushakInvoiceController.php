@@ -68,7 +68,7 @@ class MushakInvoiceController extends Controller
         abort_unless($invoice->quotation !== null && $this->quotations->canView($user, $invoice->quotation), 404);
         $mushak = $this->attempt(fn (): MushakInvoice => $this->writer->start($user, $invoice));
 
-        return redirect()->route('mushak.edit', $mushak)->with('status', 'Draft Mushak 6.3 prepared. Enter a VAT percentage. None is filled in for you.');
+        return redirect()->route('mushak.edit', $mushak)->with('status', 'Draft Mushak 6.3 prepared. The VAT percentage on each line starts from the quotation where it has one — check it and change any line yourself.');
     }
 
     public function show(MushakInvoice $mushak): View

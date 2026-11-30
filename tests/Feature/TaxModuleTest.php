@@ -169,6 +169,44 @@ class TaxModuleTest extends TestCase
         $mushak->save();
     }
 
+    public function test_mushak_list_shows_the_linked_commercial_invoice_number(): void
+    {
+        [$sales, $manager, $accountant] = $this->team();
+        $customer = $this->party();
+        $invoice = $this->issuedInvoice($sales, $manager, $customer);
+
+        $this->actingAs($accountant)->post('/tax/mushak', ['commercial_invoice_id' => $invoice->id])->assertRedirect();
+
+        $this->actingAs($accountant)->get(route('mushak.index'))
+            ->assertOk()
+            ->assertSee('Invoice')
+            ->assertSee($invoice->number);
+    }
+
+    public function test_mushak_prefills_each_line_vat_rate_from_the_quotation_and_leaves_it_editable(): void
+    {
+        [$sales, $manager, $accountant] = $this->team();
+        $customer = $this->party();
+        $this->company('123456789-0001');
+        $quotation = $this->acceptedQuotation($sales, $manager, $customer, [
+            'vat_rate_percent' => '15',
+            'tax_rate_percent' => '5',
+        ]);
+        $invoice = $this->issuedInvoice($sales, $manager, $customer, $quotation);
+
+        $this->actingAs($accountant)->post('/tax/mushak', ['commercial_invoice_id' => $invoice->id])->assertRedirect();
+        $mushak = MushakInvoice::query()->where('commercial_invoice_id', $invoice->id)->firstOrFail();
+        $line = $mushak->lines()->firstOrFail();
+        $this->assertSame('15.0000', $line->vat_rate_percent);
+        $this->assertSame($accountant->id, (int) $line->rate_entered_by);
+
+        $this->actingAs($accountant)->put(route('mushak.update', $mushak), $this->mushakPayload($mushak, (int) $line->id, [
+            'vat_rate' => '10',
+        ]))->assertRedirect();
+        $line->refresh();
+        $this->assertSame('10.0000', $line->vat_rate_percent);
+    }
+
     public function test_mushak_pdf_download_is_a_private_pdf_and_is_audited(): void
     {
         [$sales, $manager, $accountant] = $this->team();

@@ -178,7 +178,7 @@
                     VAT including
                 </label>
             </div>
-            <p class="mt-2 text-xs text-muted">Excluding leaves tax out of the total. Including adds the VAT percentage and the Tax percentage you type to the line total. Blank means that percentage is not calculated. Type 0 if the rate is zero.</p>
+            <p class="mt-2 text-xs text-muted">Excluding leaves tax out of the total. Including calculates VAT and Tax on the grossed-up base: the line total divided by (1 − Tax %). Tax is not added to the total; the customer deducts it when paying, and the net payable is the total less that tax. Blank means that percentage is not calculated. Type 0 if the rate is zero.</p>
             <div x-show="treatment === 'included'" x-cloak class="mt-3 grid gap-3 sm:grid-cols-2">
                 <div>
                     <label for="vat_rate_percent" class="block text-sm font-medium">VAT %</label>
@@ -202,10 +202,12 @@
             </div>
             <dl class="mt-3 grid gap-1 text-sm sm:grid-cols-2">
                 <div class="flex justify-between gap-3"><dt>Base</dt><dd data-tax-display="base_display">—</dd></div>
+                <div class="flex justify-between gap-3" x-show="treatment === 'included'"><dt>Grossed-up base</dt><dd data-tax-display="grossed_base_display">—</dd></div>
                 <div class="flex justify-between gap-3"><dt>VAT</dt><dd data-tax-display="vat_display">—</dd></div>
                 <div class="flex justify-between gap-3"><dt>Tax</dt><dd data-tax-display="tax_display">—</dd></div>
                 <div class="flex justify-between gap-3"><dt>Adjustment</dt><dd data-tax-display="adjustment_display">—</dd></div>
                 <div class="flex justify-between gap-3 font-medium sm:col-span-2"><dt>Total</dt><dd data-tax-display="total_display">—</dd></div>
+                <div class="flex justify-between gap-3 font-medium sm:col-span-2" x-show="treatment === 'included'"><dt>Net payable</dt><dd data-tax-display="net_payable_display">—</dd></div>
             </dl>
             <p data-tax-note class="mt-2 text-xs text-muted"></p>
             <p class="mt-1 text-xs text-muted">The server calculates these amounts. The page does not. Quotation tax uses 2 decimal places, half up, the same rule as the line totals.</p>

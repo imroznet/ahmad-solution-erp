@@ -17,7 +17,7 @@ final class QuotationModuleSql
             '-- Ahmad Solution Ltd. ERP quotations upgrade.',
             '-- Use this when the party tables are already imported and the quotation tables are not.',
             '-- A clean database should import mysql-schema.sql, reference-data.sql, and company-reference-data.sql instead.',
-            '-- This script creates the quotation tables, adds the quotation tax columns when those tables already exist, adds the quotation permissions, and grants the default role set.',
+            '-- This script creates the quotation tables, adds the quotation tax columns and the grossed-up base columns when those tables already exist, adds the quotation permissions, and grants the default role set.',
             '-- It does not delete rows, grants, or customized permissions. It is safe to import again.',
             '-- It expects users, roles, permissions, permission_role, parties, and migrations.',
             '',
@@ -80,6 +80,7 @@ final class QuotationModuleSql
             '2026_11_06_100001_create_quotation_tables',
             '2026_11_06_100002_grant_quotation_module_access',
             '2026_11_19_100001_add_quotation_tax_columns',
+            '2026_11_30_100001_add_quotation_grossed_base_columns',
         ] as $migration) {
             $literal = AccessSqlExporter::sqlLiteral($migration);
             $lines[] = 'INSERT INTO `migrations` (`migration`, `batch`)';
@@ -155,6 +156,8 @@ CREATE TABLE IF NOT EXISTS `quotation_revisions` (
   `tax_rate_percent` decimal(7,4) DEFAULT NULL,
   `vat_amount` decimal(18,2) DEFAULT NULL,
   `tax_amount` decimal(18,2) DEFAULT NULL,
+  `grossed_base` decimal(18,2) DEFAULT NULL,
+  `net_payable` decimal(18,2) DEFAULT NULL,
   `adjustment_amount` decimal(18,2) NOT NULL DEFAULT 0.00,
   `adjustment_reason` text,
   `cancel_reason` text,
@@ -290,6 +293,20 @@ SET @sql := IF(@quotation_tax = 0,
 PREPARE quotation_tax_columns FROM @sql;
 EXECUTE quotation_tax_columns;
 DEALLOCATE PREPARE quotation_tax_columns;
+
+-- Add the grossed-up base and net payable on a database created before the NICCA gross-up.
+SET @quotation_grossed_base := (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'quotation_revisions'
+    AND COLUMN_NAME = 'grossed_base'
+);
+SET @sql := IF(@quotation_grossed_base = 0,
+  'ALTER TABLE `quotation_revisions` ADD COLUMN `grossed_base` decimal(18,2) DEFAULT NULL AFTER `tax_amount`, ADD COLUMN `net_payable` decimal(18,2) DEFAULT NULL AFTER `grossed_base`',
+  'SELECT 1');
+PREPARE quotation_grossed_base_columns FROM @sql;
+EXECUTE quotation_grossed_base_columns;
+DEALLOCATE PREPARE quotation_grossed_base_columns;
 SQL;
     }
 }

@@ -35,10 +35,12 @@ export function createQuotationTaxPreview({ read, send, apply, note, debounceMs 
         if (snapshot.skip) {
             apply({
                 base_display: '—',
+                grossed_base_display: '—',
                 vat_display: '—',
                 tax_display: '—',
                 adjustment_display: '—',
                 total_display: '—',
+                net_payable_display: '—',
             });
             note('');
             return;
@@ -77,20 +79,24 @@ export function createQuotationTaxPreview({ read, send, apply, note, debounceMs 
             note(payload.message || 'The amounts could not be calculated.');
             apply({
                 base_display: '',
+                grossed_base_display: '',
                 vat_display: '',
                 tax_display: '',
                 adjustment_display: '',
                 total_display: '',
+                net_payable_display: '',
             });
             return;
         }
 
         apply({
             base_display: payload.base_display ?? '',
+            grossed_base_display: payload.grossed_base_display ?? '',
             vat_display: payload.vat_display ?? '',
             tax_display: payload.tax_display ?? '',
             adjustment_display: payload.adjustment_display ?? '',
             total_display: payload.total_display ?? '',
+            net_payable_display: payload.net_payable_display ?? '',
         });
         note(payload.notice ?? '');
     }

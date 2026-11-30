@@ -89,6 +89,12 @@
                 <td class="right">Base</td>
                 <td class="right">{!! \App\Support\PdfMoney::html($revision->subtotalMoney()) !!}</td>
             </tr>
+            @if ($revision->nullableDecimal('grossed_base') !== null && $revision->nullableDecimal('grossed_base') !== $revision->decimalAttribute('subtotal'))
+                <tr>
+                    <td class="right">Grossed-up base</td>
+                    <td class="right">{!! \App\Support\PdfMoney::html(\App\Support\Money::of($revision->nullableDecimal('grossed_base'), $revision->stringAttribute('currency_code') ?: \App\Support\Money::DEFAULT_CURRENCY)) !!}</td>
+                </tr>
+            @endif
             <tr>
                 <td class="right">VAT{{ $revision->typedRate('vat_rate_percent') ? ' '.$revision->typedRate('vat_rate_percent').'%' : '' }}</td>
                 <td class="right">
@@ -123,6 +129,16 @@
                 <td class="right"><strong>Total ({{ $revision->taxTreatmentLabel() }})</strong></td>
                 <td class="right total">{!! \App\Support\PdfMoney::html($revision->totalMoney()) !!}</td>
             </tr>
+            @if ($revision->nullableDecimal('tax_amount') !== null && $revision->nullableDecimal('net_payable') !== null)
+                <tr>
+                    <td class="right">Less: Tax deducted (TDS)</td>
+                    <td class="right">{!! \App\Support\PdfMoney::html(\App\Support\Money::of($revision->nullableDecimal('tax_amount'), $revision->stringAttribute('currency_code') ?: \App\Support\Money::DEFAULT_CURRENCY)) !!}</td>
+                </tr>
+                <tr>
+                    <td class="right"><strong>Net payable</strong></td>
+                    <td class="right total">{!! \App\Support\PdfMoney::html(\App\Support\Money::of($revision->nullableDecimal('net_payable'), $revision->stringAttribute('currency_code') ?: \App\Support\Money::DEFAULT_CURRENCY)) !!}</td>
+                </tr>
+            @endif
         </tbody>
     </table>
 

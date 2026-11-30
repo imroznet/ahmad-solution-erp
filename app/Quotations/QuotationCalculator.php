@@ -19,8 +19,9 @@ use InvalidArgumentException;
  * A line total is quantity × unit price, then rounded to 2 decimal places.
  * A tie rounds away from zero. That is the application money rule. It is not
  * an NBR rule. The line sum is the base. An excluding revision stores that
- * sum as the total. An including revision adds the typed VAT, generic tax,
- * and adjustment in QuotationTax.
+ * sum as the total. An including revision grosses that sum up by the Tax %
+ * in QuotationTax, calculates VAT and Tax on the grossed-up base, and adds
+ * VAT and the adjustment to the total. Tax is deducted from the total.
  */
 final class QuotationCalculator
 {

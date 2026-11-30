@@ -42,6 +42,9 @@ class MushakMpdfTest extends TestCase
         $this->assertStringContainsString('class="seal"', $html);
         $this->assertStringContainsString('class="seal-image"', $html);
         $this->assertStringContainsString('class="signature-image"', $html);
+        $this->assertStringContainsString('class="sign-area"', $html);
+        $this->assertStringContainsString('Signature &amp; Seal:', $html);
+        $this->assertStringContainsString('class="sign-rule"', $html);
         $this->assertStringNotContainsString('Signature: ____________________', $html);
 
         $binary = app(MpdfFactory::class)->render('tax.mushak.pdf', app(MushakSample::class)->viewData());

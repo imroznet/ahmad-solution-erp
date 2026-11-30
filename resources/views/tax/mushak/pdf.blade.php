@@ -17,7 +17,11 @@
         table.parties td { border: 0; padding: 1px 8px 1px 0; vertical-align: top; font-size: 8px; }
         .seller { margin: 4px 0; }
         .sign { margin-top: 8px; }
-        .seal { position: relative; width: 120px; margin-top: 4px; }
+        .sign-area { width: 100%; border-collapse: collapse; }
+        .sign-label { width: 95px; white-space: nowrap; vertical-align: bottom; }
+        .sign-images { text-align: center; vertical-align: bottom; }
+        .sign-rule { border-bottom: 1px solid #111111; height: 14px; }
+        .seal { position: relative; width: 110px; margin: 4px auto 0; }
         .seal-image { width: 110px; height: auto; }
         .signature-image { position: absolute; left: 25px; top: 12px; width: 60px; height: auto; }
         .footnote { margin-top: 6px; }
@@ -151,18 +155,29 @@
         <p><strong>Authorised person</strong></p>
         <p>Name: {{ $invoice->responsible_name }}</p>
         <p>Designation: {{ $invoice->responsible_designation }}</p>
-        @if (! empty($sealDataUri ?? null) && ! empty($signatureDataUri ?? null))
-            <div class="seal">
-                <img class="seal-image" src="{{ $sealDataUri }}" alt="Seal">
-                <img class="signature-image" src="{{ $signatureDataUri }}" alt="Signature">
-            </div>
-        @elseif (! empty($sealDataUri ?? null))
-            <img src="{{ $sealDataUri }}" alt="Seal" style="width: 110px; height: auto; margin-top: 4px;">
-        @elseif (! empty($signatureDataUri ?? null))
-            <img src="{{ $signatureDataUri }}" alt="Signature" style="width: 60px; height: auto; margin-top: 4px;">
-        @else
-            <p>Signature: ____________________ &nbsp;&nbsp; Seal: ____________________</p>
-        @endif
+        <table class="sign-area">
+            @if (! empty($sealDataUri ?? null) || ! empty($signatureDataUri ?? null))
+                <tr>
+                    <td class="sign-label"></td>
+                    <td class="sign-images">
+                        @if (! empty($sealDataUri ?? null) && ! empty($signatureDataUri ?? null))
+                            <div class="seal">
+                                <img class="seal-image" src="{{ $sealDataUri }}" alt="Seal">
+                                <img class="signature-image" src="{{ $signatureDataUri }}" alt="Signature">
+                            </div>
+                        @elseif (! empty($sealDataUri ?? null))
+                            <img src="{{ $sealDataUri }}" alt="Seal" style="width: 110px; height: auto; margin-top: 4px;">
+                        @elseif (! empty($signatureDataUri ?? null))
+                            <img src="{{ $signatureDataUri }}" alt="Signature" style="width: 60px; height: auto; margin-top: 4px;">
+                        @endif
+                    </td>
+                </tr>
+            @endif
+            <tr>
+                <td class="sign-label">Signature &amp; Seal:</td>
+                <td class="sign-rule"></td>
+            </tr>
+        </table>
     </div>
     @include('pdf.verification')
 </body>

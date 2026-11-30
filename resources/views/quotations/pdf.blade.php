@@ -129,16 +129,6 @@
                 <td class="right"><strong>Total ({{ $revision->taxTreatmentLabel() }})</strong></td>
                 <td class="right total">{!! \App\Support\PdfMoney::html($revision->totalMoney()) !!}</td>
             </tr>
-            @if ($revision->nullableDecimal('tax_amount') !== null && $revision->nullableDecimal('net_payable') !== null)
-                <tr>
-                    <td class="right">Less: Tax deducted (TDS)</td>
-                    <td class="right">{!! \App\Support\PdfMoney::html(\App\Support\Money::of($revision->nullableDecimal('tax_amount'), $revision->stringAttribute('currency_code') ?: \App\Support\Money::DEFAULT_CURRENCY)) !!}</td>
-                </tr>
-                <tr>
-                    <td class="right"><strong>Net payable</strong></td>
-                    <td class="right total">{!! \App\Support\PdfMoney::html(\App\Support\Money::of($revision->nullableDecimal('net_payable'), $revision->stringAttribute('currency_code') ?: \App\Support\Money::DEFAULT_CURRENCY)) !!}</td>
-                </tr>
-            @endif
         </tbody>
     </table>
 

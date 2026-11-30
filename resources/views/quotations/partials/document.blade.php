@@ -104,16 +104,6 @@
                     <td colspan="5" class="py-2 pr-3 text-right font-medium">Total ({{ $revision->taxTreatmentLabel() }})</td>
                     <td class="py-2 text-right font-semibold">{{ $money->format() }}</td>
                 </tr>
-                @if ($revision->nullableDecimal('tax_amount') !== null && $revision->nullableDecimal('net_payable') !== null)
-                    <tr>
-                        <td colspan="5" class="py-1 pr-3 text-right text-muted">Less: Tax deducted (TDS)</td>
-                        <td class="py-1 text-right">{{ \App\Support\Money::of($revision->nullableDecimal('tax_amount'), $revision->stringAttribute('currency_code') ?: 'BDT')->format() }}</td>
-                    </tr>
-                    <tr>
-                        <td colspan="5" class="py-2 pr-3 text-right font-medium">Net payable</td>
-                        <td class="py-2 text-right font-semibold">{{ $revision->netPayableMoney()?->format() }}</td>
-                    </tr>
-                @endif
             </tfoot>
         </table>
     </div>

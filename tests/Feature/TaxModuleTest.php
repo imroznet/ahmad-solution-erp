@@ -597,9 +597,11 @@ class TaxModuleTest extends TestCase
         $this->assertInstanceOf(QuotationRevision::class, $revision);
         $this->assertSame('included', $revision->tax_treatment);
         $this->assertSame('1000.00', $revision->subtotal);
-        $this->assertSame('150.00', $revision->vat_amount);
-        $this->assertSame('50.00', $revision->tax_amount);
-        $this->assertSame('1200.00', $revision->total);
+        $this->assertSame('1053.00', $revision->grossed_base);
+        $this->assertSame('157.95', $revision->vat_amount);
+        $this->assertSame('52.65', $revision->tax_amount);
+        $this->assertSame('1210.95', $revision->total);
+        $this->assertSame('1158.30', $revision->net_payable);
 
         $invoice = $this->issuedInvoice($sales, $manager, $customer, $quotation);
         $invoiceLine = $invoice->lines()->firstOrFail();
@@ -621,7 +623,7 @@ class TaxModuleTest extends TestCase
         $this->assertSame(0, Decimal::of($line->decimalAttribute('base_amount'))->compare(Decimal::of('1000.00')));
         $this->assertSame(0, Decimal::of($mushak->decimalAttribute('total_final'))->compare(Decimal::of('1150.00')));
         $this->assertNotSame(0, Decimal::of($mushak->decimalAttribute('total_final'))->compare(Decimal::of($revision->total)));
-        $this->assertSame('50.00', $revision->fresh()?->tax_amount);
+        $this->assertSame('52.65', $revision->fresh()?->tax_amount);
     }
 
     private function issuedInvoice(User $sales, User $manager, Party $customer, ?Quotation $quotation = null): CommercialInvoice

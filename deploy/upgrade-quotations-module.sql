@@ -436,4 +436,3 @@ WHERE NOT EXISTS (SELECT 1 FROM (SELECT `migration` FROM `migrations`) AS `exist
 INSERT INTO `migrations` (`migration`, `batch`)
 SELECT '2026_11_30_100001_add_quotation_grossed_base_columns', COALESCE((SELECT MAX(`batch`) FROM (SELECT `batch` FROM `migrations`) AS `migration_batch`), 0) + 1 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM (SELECT `migration` FROM `migrations`) AS `existing_migrations` WHERE `existing_migrations`.`migration` = '2026_11_30_100001_add_quotation_grossed_base_columns');
-

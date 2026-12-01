@@ -445,4 +445,3 @@ INSERT INTO `permission_role` (`role_id`, `permission_id`) VALUES
 (7, 17),
 (7, 18),
 (8, 1);
-

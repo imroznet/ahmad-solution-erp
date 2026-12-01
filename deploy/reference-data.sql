@@ -79,6 +79,7 @@ INSERT INTO `permissions` (`id`, `name`, `slug`, `permission_group`, `descriptio
 (71, 'View measurement units', 'units.view', 'Units', 'View the measurement unit list used on quotation, challan, invoice, and Mushak lines.', NOW(), NOW()),
 (72, 'Manage measurement units', 'units.manage', 'Units', 'Create, edit, deactivate, and delete measurement units. Existing line text is not rewritten.', NOW(), NOW()),
 (73, 'Approve own quotations', 'quotations.approve_own', 'Quotations', 'Approve a submitted quotation the user created or submitted themself. Without it, a user can only approve quotations prepared by someone else.', NOW(), NOW()),
+(87, 'Edit quotation number', 'quotations.edit_number', 'Quotations', 'Enter or change a quotation number manually. The automatic number is used when this is left blank. Any unique number is accepted.', NOW(), NOW()),
 (74, 'Manage the public site', 'public_site.manage', 'Administration', 'Show or hide the public website while it is under maintenance. This does not hide the ERP.', NOW(), NOW()),
 (75, 'View accounting', 'accounting.view', 'Accounting', 'Open the accounting screens.', NOW(), NOW()),
 (76, 'View chart of accounts', 'chart_of_accounts.view', 'Accounting', 'View account codes, names, types, and bank or MFS details.', NOW(), NOW()),
@@ -177,6 +178,7 @@ INSERT INTO `permission_role` (`role_id`, `permission_id`) VALUES
 (1, 71),
 (1, 72),
 (1, 73),
+(1, 87),
 (1, 74),
 (1, 75),
 (1, 76),
@@ -443,3 +445,4 @@ INSERT INTO `permission_role` (`role_id`, `permission_id`) VALUES
 (7, 17),
 (7, 18),
 (8, 1);
+

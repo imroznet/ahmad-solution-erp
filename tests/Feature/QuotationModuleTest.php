@@ -7,6 +7,7 @@ use App\Models\Permission;
 use App\Models\Quotation;
 use App\Models\QuotationRevision;
 use App\Models\Role;
+use App\Models\User;
 use App\Quotations\QuotationModuleInstaller;
 use App\Quotations\QuotationModuleSql;
 use App\Quotations\QuotationStatus;
@@ -290,7 +291,7 @@ class QuotationModuleTest extends TestCase
         $this->assertSame('QT-2026-0001', $second->fresh()?->stringAttribute('number'));
     }
 
-    private function grantQuotationNumberPermission(\App\Models\User $user): void
+    private function grantQuotationNumberPermission(User $user): void
     {
         $permission = Permission::query()->where('slug', 'quotations.edit_number')->firstOrFail();
         $role = $user->roles()->firstOrFail();

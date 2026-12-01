@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Party;
 use App\Models\Permission;
 use App\Models\Quotation;
+use App\Models\QuotationLine;
 use App\Models\QuotationRevision;
 use App\Models\Role;
 use App\Models\User;
@@ -12,6 +13,7 @@ use App\Quotations\QuotationModuleInstaller;
 use App\Quotations\QuotationModuleSql;
 use App\Quotations\QuotationStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class QuotationModuleTest extends TestCase
@@ -289,6 +291,100 @@ class QuotationModuleTest extends TestCase
 
         $this->actingAs($sales)->put(route('quotations.update', $second), $this->payload($customer, ['number' => 'CUSTOM-001']))->assertSessionHasErrors('number');
         $this->assertSame('QT-2026-0001', $second->fresh()?->stringAttribute('number'));
+    }
+
+    public function test_a_draft_with_a_challan_referenced_line_can_be_saved_when_only_the_number_changes(): void
+    {
+        $sales = $this->userWithRole('sales-executive');
+        $manager = $this->userWithRole('sales-manager');
+        $this->grantQuotationNumberPermission($sales);
+        $customer = $this->party();
+
+        $this->actingAs($sales)->post('/quotations', $this->payload($customer))->assertRedirect();
+        $quotation = Quotation::query()->firstOrFail();
+        $quotation = $this->accept($sales, $manager, $quotation);
+
+        $this->actingAs($sales)->post('/challans', $this->challanPayload($quotation))->assertRedirect();
+
+        $lineId = $quotation->currentRevision()->firstOrFail()->lines()->firstOrFail()->id;
+
+        DB::table('quotations')->where('id', $quotation->id)->update(['status' => QuotationStatus::DRAFT]);
+        DB::table('quotation_revisions')->where('quotation_id', $quotation->id)->update(['status' => QuotationStatus::DRAFT]);
+
+        $this->actingAs($sales)->put(route('quotations.update', $quotation), $this->payload($customer, ['number' => 'REVISED-77']))->assertRedirect();
+
+        $this->assertSame('REVISED-77', $quotation->fresh()?->stringAttribute('number'));
+        $this->assertSame($lineId, $quotation->fresh()?->currentRevision()->firstOrFail()->lines()->firstOrFail()->id);
+    }
+
+    public function test_removing_a_line_used_by_a_delivery_challan_is_rejected(): void
+    {
+        $sales = $this->userWithRole('sales-executive');
+        $manager = $this->userWithRole('sales-manager');
+        $customer = $this->party();
+
+        $this->actingAs($sales)->post('/quotations', $this->payload($customer))->assertRedirect();
+        $quotation = Quotation::query()->firstOrFail();
+        $quotation = $this->accept($sales, $manager, $quotation);
+
+        $this->actingAs($sales)->post('/challans', $this->challanPayload($quotation))->assertRedirect();
+
+        $lineId = $quotation->currentRevision()->firstOrFail()->lines()->firstOrFail()->id;
+
+        DB::table('quotations')->where('id', $quotation->id)->update(['status' => QuotationStatus::DRAFT]);
+        DB::table('quotation_revisions')->where('quotation_id', $quotation->id)->update(['status' => QuotationStatus::DRAFT]);
+
+        $this->actingAs($sales)->put(route('quotations.update', $quotation), $this->payload($customer, [
+            'lines' => [[
+                'description' => 'Different service',
+                'unit' => 'job',
+                'quantity' => '1',
+                'unit_price' => '100.00',
+            ]],
+        ]))->assertSessionHasErrors('lines');
+
+        $this->assertNotNull(QuotationLine::query()->find($lineId));
+    }
+
+    private function accept(User $sales, User $manager, Quotation $quotation): Quotation
+    {
+        if ($quotation->status === QuotationStatus::DRAFT) {
+            $this->actingAs($sales)->post(route('quotations.submit', $quotation))->assertRedirect();
+            $this->actingAs($manager)->post(route('quotations.approve', $quotation))->assertRedirect();
+            $this->actingAs($sales)->post(route('quotations.send', $quotation), [
+                'recipient_label' => 'Nadia Rahman',
+            ])->assertRedirect();
+        }
+
+        $this->actingAs($sales)->post(route('quotations.respond', $quotation), [
+            'decision' => 'accepted',
+            'respondent_name' => 'Nadia Rahman',
+            'confirmed' => '1',
+        ])->assertRedirect();
+
+        return $quotation->fresh() ?? $quotation;
+    }
+
+    /**
+     * @param  array<string, mixed>  $extra
+     * @return array<string, mixed>
+     */
+    private function challanPayload(Quotation $quotation, string $quantity = '2', array $extra = []): array
+    {
+        $quotation->loadMissing('currentRevision.lines');
+        $line = $quotation->currentRevision?->lines->first();
+        $this->assertInstanceOf(QuotationLine::class, $line);
+
+        return array_merge([
+            'quotation_id' => $quotation->id,
+            'challan_date' => '2026-11-04',
+            'customer_notes' => 'Leave at reception.',
+            'internal_notes' => 'SECRET-NOTE',
+            'lines' => [[
+                'quotation_line_id' => $line->id,
+                'quantity' => $quantity,
+            ]],
+        ], $extra);
     }
 
     private function grantQuotationNumberPermission(User $user): void

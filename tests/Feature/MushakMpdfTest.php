@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Documents\MpdfFactory;
+use App\Documents\SignatureSealImage;
 use App\Tax\MushakSample;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -37,14 +38,16 @@ class MushakMpdfTest extends TestCase
     {
         $html = view('tax.mushak.pdf', app(MushakSample::class)->viewData())->render();
 
-        $this->assertStringContainsString(MushakSample::SEAL_DATA_URI, $html);
-        $this->assertStringContainsString(MushakSample::SIGNATURE_DATA_URI, $html);
-        $this->assertStringContainsString('class="seal"', $html);
-        $this->assertStringContainsString('class="seal-image"', $html);
-        $this->assertStringContainsString('class="signature-image"', $html);
+        $this->assertStringContainsString(
+            (string) SignatureSealImage::composite(MushakSample::SEAL_DATA_URI, MushakSample::SIGNATURE_DATA_URI),
+            $html
+        );
+        $this->assertStringContainsString('class="signature-seal-image"', $html);
         $this->assertStringContainsString('class="sign-area"', $html);
         $this->assertStringContainsString('Signature &amp; Seal:', $html);
         $this->assertStringContainsString('class="sign-rule"', $html);
+        $this->assertStringNotContainsString('class="seal-image"', $html);
+        $this->assertStringNotContainsString('class="signature-image"', $html);
         $this->assertStringNotContainsString('Signature: ____________________', $html);
 
         $binary = app(MpdfFactory::class)->render('tax.mushak.pdf', app(MushakSample::class)->viewData());

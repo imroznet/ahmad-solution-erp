@@ -494,10 +494,8 @@ class TaxModuleTest extends TestCase
         $this->assertMatchesRegularExpression('#^company-seal-snapshots/[a-f0-9]{64}\\.png$#', (string) ($snapshot['seal']['path'] ?? ''));
 
         $viewData = app(TaxPdfRenderer::class)->mushakViewData($mushak->fresh() ?? $mushak);
-        $this->assertStringStartsWith('data:image/png;base64,', (string) $viewData['signatureDataUri']);
-        $this->assertStringStartsWith('data:image/png;base64,', (string) $viewData['sealDataUri']);
-        $issuedSignature = $viewData['signatureDataUri'];
-        $issuedSeal = $viewData['sealDataUri'];
+        $this->assertStringStartsWith('data:image/png;base64,', (string) $viewData['signatureSealDataUri']);
+        $issuedSignatureSeal = $viewData['signatureSealDataUri'];
 
         // Replacing the profile images does not rewrite the issued Mushak.
         $this->actingAs($admin)->put('/company/profile', [
@@ -512,8 +510,7 @@ class TaxModuleTest extends TestCase
         $after = $mushak->fresh() ?? $mushak;
         $this->assertSame($snapshot, $after->getAttribute('seller_snapshot'));
         $viewData = app(TaxPdfRenderer::class)->mushakViewData($after);
-        $this->assertSame($issuedSignature, $viewData['signatureDataUri']);
-        $this->assertSame($issuedSeal, $viewData['sealDataUri']);
+        $this->assertSame($issuedSignatureSeal, $viewData['signatureSealDataUri']);
     }
 
     public function test_permissions_hide_tax_documents_and_custom_grants_survive_the_installer(): void
@@ -666,7 +663,7 @@ class TaxModuleTest extends TestCase
         ]);
     }
 
-    public function test_an_included_quotation_keeps_the_invoice_line_as_the_mushak_base(): void
+    public function test_an_included_quotation_uses_the_grossed_up_base_as_the_mushak_base(): void
     {
         [$sales, $manager, $accountant] = $this->team();
         $customer = $this->party();
@@ -696,23 +693,136 @@ class TaxModuleTest extends TestCase
         $invoiceLine = $invoice->lines()->firstOrFail();
         $this->assertSame('1000.00', $invoiceLine->decimalAttribute('line_total'));
 
+        // The Mushak starts from the grossed-up base, not the line sum,
+        // so its VAT matches the quotation VAT without a manual edit.
         $this->actingAs($accountant)->post('/tax/mushak', ['commercial_invoice_id' => $invoice->id])->assertRedirect();
         $mushak = MushakInvoice::query()->where('commercial_invoice_id', $invoice->id)->firstOrFail();
         $line = $mushak->lines()->firstOrFail();
-        $this->assertSame(0, Decimal::of($line->decimalAttribute('base_amount'))->compare(Decimal::of('1000.00')));
-        $this->assertNotSame(0, Decimal::of($line->decimalAttribute('base_amount'))->compare(Decimal::of($revision->total)));
+        $this->assertSame(0, Decimal::of($line->decimalAttribute('base_amount'))->compare(Decimal::of('1053.00')));
+        $this->assertSame(0, Decimal::of($line->decimalAttribute('base_amount'))->compare(Decimal::of($revision->grossed_base)));
+        $this->assertSame(0, Decimal::of($line->decimalAttribute('source_line_total'))->compare(Decimal::of('1000.00')));
 
         $this->actingAs($accountant)->put(route('mushak.update', $mushak), $this->mushakPayload($mushak, (int) $line->id, [
-            'base_amount' => '1000.00',
+            'base_amount' => '1053.00',
             'vat_rate' => '15',
             'adjustment_amount' => '0',
         ]))->assertRedirect();
         $mushak->refresh();
         $line->refresh();
-        $this->assertSame(0, Decimal::of($line->decimalAttribute('base_amount'))->compare(Decimal::of('1000.00')));
-        $this->assertSame(0, Decimal::of($mushak->decimalAttribute('total_final'))->compare(Decimal::of('1150.00')));
-        $this->assertNotSame(0, Decimal::of($mushak->decimalAttribute('total_final'))->compare(Decimal::of($revision->total)));
+        $this->assertSame(0, Decimal::of($line->decimalAttribute('base_amount'))->compare(Decimal::of('1053.00')));
+        $this->assertSame(0, Decimal::of($line->decimalAttribute('vat_amount'))->compare(Decimal::of('157.95')));
+        $this->assertSame(0, Decimal::of($mushak->decimalAttribute('total_vat'))->compare(Decimal::of($revision->vat_amount)));
+        $this->assertSame(0, Decimal::of($mushak->decimalAttribute('total_final'))->compare(Decimal::of('1210.95')));
+        $this->assertSame(0, Decimal::of($mushak->decimalAttribute('total_final'))->compare(Decimal::of($revision->total)));
         $this->assertSame('52.65', $revision->fresh()?->tax_amount);
+    }
+
+    public function test_a_grossed_up_quotation_puts_the_whole_gross_up_on_the_largest_mushak_line(): void
+    {
+        [$sales, $manager, $accountant] = $this->team();
+        $customer = $this->party();
+        $this->company('123456789-0001');
+        $quotation = $this->acceptedQuotation($sales, $manager, $customer, [
+            'tax_treatment' => 'included',
+            'vat_rate_percent' => '10',
+            'tax_rate_percent' => '5',
+            'lines' => [
+                [
+                    'description' => 'Small part',
+                    'unit' => 'pcs',
+                    'quantity' => '1',
+                    'unit_price' => '100.00',
+                ],
+                [
+                    'description' => 'Large part',
+                    'unit' => 'pcs',
+                    'quantity' => '1',
+                    'unit_price' => '1000.00',
+                ],
+            ],
+        ]);
+        $revision = $quotation->currentRevision;
+        $this->assertInstanceOf(QuotationRevision::class, $revision);
+        // Base 1100.00, G = 1100 / 0.95 = 1158.00, VAT 115.80, Tax 57.90.
+        $this->assertSame('1100.00', $revision->subtotal);
+        $this->assertSame('1158.00', $revision->grossed_base);
+        $this->assertSame('115.80', $revision->vat_amount);
+        $this->assertSame('57.90', $revision->tax_amount);
+
+        // Challan and invoice carrying both lines.
+        $quotation->loadMissing('currentRevision.lines');
+        $quotationLines = $quotation->currentRevision?->lines ?? collect();
+        $this->assertCount(2, $quotationLines);
+        $this->actingAs($sales)->post('/challans', [
+            'quotation_id' => $quotation->id,
+            'challan_date' => '2026-11-06',
+            'internal_notes' => 'SECRET-NOTE',
+            'lines' => $quotationLines->map(fn ($line): array => [
+                'quotation_line_id' => $line->id,
+                'quantity' => '1',
+            ])->all(),
+        ])->assertRedirect();
+        $challan = DeliveryChallan::query()->firstOrFail();
+        $this->actingAs($sales)->post(route('challans.issue', $challan))->assertRedirect();
+        $challan->loadMissing('lines');
+        $this->assertCount(2, $challan->lines);
+        $this->actingAs($sales)->post('/invoices', [
+            'quotation_id' => $quotation->id,
+            'invoice_date' => '2026-11-06',
+            'internal_notes' => 'SECRET-NOTE',
+            'lines' => $challan->lines->map(fn ($line): array => [
+                'delivery_challan_line_id' => $line->id,
+                'quantity' => '1',
+            ])->all(),
+        ])->assertRedirect();
+        $invoice = CommercialInvoice::query()->firstOrFail();
+        $this->actingAs($sales)->post(route('invoices.issue', $invoice))->assertRedirect();
+        $invoice->loadMissing('lines');
+        $this->assertCount(2, $invoice->lines);
+
+        // The whole 58.00 gross-up sits on the largest line (1000 -> 1058);
+        // the small line stays 100.00, so every line is whole taka and the
+        // per-line VATs sum to the quotation VAT exactly.
+        $this->actingAs($accountant)->post('/tax/mushak', ['commercial_invoice_id' => $invoice->id])->assertRedirect();
+        $mushak = MushakInvoice::query()->where('commercial_invoice_id', $invoice->id)->firstOrFail();
+        $mushak->loadMissing('lines');
+        $this->assertCount(2, $mushak->lines);
+        $small = $mushak->lines->firstWhere('description', 'Small part');
+        $large = $mushak->lines->firstWhere('description', 'Large part');
+        $this->assertNotNull($small);
+        $this->assertNotNull($large);
+        $this->assertSame(0, Decimal::of($small->decimalAttribute('base_amount'))->compare(Decimal::of('100.00')));
+        $this->assertSame(0, Decimal::of($large->decimalAttribute('base_amount'))->compare(Decimal::of('1058.00')));
+        $totalBase = Decimal::zero();
+        foreach ($mushak->lines as $line) {
+            $totalBase = $totalBase->plus(Decimal::of($line->decimalAttribute('base_amount')));
+        }
+        $this->assertSame(0, $totalBase->compare(Decimal::of('1158.00')));
+
+        // Submit both lines at the quotation VAT rate; the VAT must match.
+        $payload = $this->mushakPayload($mushak, (int) $small->id, [
+            'base_amount' => '100.00',
+            'vat_rate' => '10',
+            'adjustment_amount' => '0',
+        ]);
+        $payload['lines'][0]['description'] = 'Small part';
+        $payload['lines'][] = [
+            'id' => $large->id,
+            'description' => 'Large part',
+            'base_amount' => '1058.00',
+            'vat_rate' => '10',
+            'adjustment_amount' => '0',
+            'adjustment_reason' => '',
+            'supplementary_duty_amount' => '',
+            'final_amount' => '',
+            'driver' => 'forward',
+        ];
+        $this->actingAs($accountant)->put(route('mushak.update', $mushak), $payload)->assertRedirect();
+        $mushak->refresh();
+        $this->assertSame(0, Decimal::of($mushak->decimalAttribute('total_vat'))->compare(Decimal::of('115.80')));
+        $this->assertSame(0, Decimal::of($mushak->decimalAttribute('total_vat'))->compare(Decimal::of($revision->vat_amount)));
+        $this->assertSame(0, Decimal::of($mushak->decimalAttribute('total_final'))->compare(Decimal::of('1273.80')));
+        $this->assertSame(0, Decimal::of($mushak->decimalAttribute('total_final'))->compare(Decimal::of($revision->total)));
     }
 
     private function issuedInvoice(User $sales, User $manager, Party $customer, ?Quotation $quotation = null): CommercialInvoice

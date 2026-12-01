@@ -12,6 +12,7 @@ use App\Models\MushakInvoiceEvent;
 use App\Models\MushakInvoiceLine;
 use App\Models\Party;
 use App\Models\PartyAddress;
+use App\Models\QuotationRevision;
 use App\Models\TaxRule;
 use App\Models\User;
 use App\Parties\PartyAuthorizer;
@@ -63,9 +64,10 @@ final class MushakWriter
             ]);
 
             $vatRate = $this->sourceVatRate($invoice);
+            $grossedBases = $this->grossedBases($invoice);
 
             foreach ($invoice->lines as $line) {
-                $this->makeLine($document, $line, $actor, $vatRate);
+                $this->makeLine($document, $line, $actor, $vatRate, $grossedBases[$line->id] ?? null);
             }
 
             $this->buyerFromInvoice($document, $invoice);
@@ -255,7 +257,7 @@ final class MushakWriter
         }
     }
 
-    private function makeLine(MushakInvoice $document, CommercialInvoiceLine $line, User $actor, ?string $vatRate): void
+    private function makeLine(MushakInvoice $document, CommercialInvoiceLine $line, User $actor, ?string $vatRate, ?string $grossedBase = null): void
     {
         $description = $line->stringAttribute('description');
         $attributes = [
@@ -270,7 +272,7 @@ final class MushakWriter
             'quantity' => $line->decimalAttribute('quantity'),
             'source_unit_price' => $line->decimalAttribute('unit_price'),
             'source_line_total' => $line->decimalAttribute('line_total'),
-            'base_amount' => $this->scaleSource($line->decimalAttribute('line_total')),
+            'base_amount' => $this->scaleSource($grossedBase ?? $line->decimalAttribute('line_total')),
             'vat_rate_percent' => $vatRate,
             'adjustment_amount' => '0.0000',
             'residual_applied' => false,
@@ -297,6 +299,66 @@ final class MushakWriter
         $rate = $invoice->revision?->getAttribute('vat_rate_percent');
 
         return is_string($rate) && $rate !== '' ? $rate : null;
+    }
+
+    /**
+     * When the quotation behind the invoice was priced with the NICCA
+     * gross-up (VAT inclusive), the Mushak starts from the grossed-up
+     * base, not the line sum, so its VAT matches the quotation VAT.
+     * The whole gross-up difference goes on the largest line, the way
+     * it was done by hand for Mushak /2: every line stays a whole
+     * amount, so the per-line VATs sum to the quotation VAT exactly.
+     * Returns line id => grossed base (4dp) for the largest line only;
+     * empty when there is no gross-up to apply.
+     *
+     * @return array<int, string>
+     */
+    private function grossedBases(CommercialInvoice $invoice): array
+    {
+        $revision = $invoice->revision;
+
+        if (! $revision instanceof QuotationRevision) {
+            return [];
+        }
+
+        $grossedBase = $revision->nullableDecimal('grossed_base');
+
+        if ($grossedBase === null) {
+            return [];
+        }
+
+        $baseTotal = Decimal::zero();
+        $lines = $invoice->lines;
+
+        if ($lines->isEmpty()) {
+            return [];
+        }
+
+        // The invoice has lines, so a largest line exists. Start from the
+        // first line and keep the largest total seen.
+        $largest = $lines->firstOrFail();
+        $largestTotal = Decimal::of($largest->decimalAttribute('line_total'));
+        $baseTotal = $baseTotal->plus($largestTotal);
+
+        foreach ($lines->skip(1) as $line) {
+            $total = Decimal::of($line->decimalAttribute('line_total'));
+            $baseTotal = $baseTotal->plus($total);
+
+            if ($total->compare($largestTotal) > 0) {
+                $largest = $line;
+                $largestTotal = $total;
+            }
+        }
+
+        $difference = Decimal::of($grossedBase)->minus($baseTotal);
+
+        if ($difference->isZero() || $difference->isNegative()) {
+            return [];
+        }
+
+        $grossedLargest = $largestTotal->plus($difference);
+
+        return [$largest->id => (string) $grossedLargest->toScale(4, RoundingMode::HalfUp)];
     }
 
     /**

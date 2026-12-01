@@ -5,6 +5,7 @@ namespace App\Tax;
 use App\Documents\CompanySnapshot;
 use App\Documents\MpdfFactory;
 use App\Documents\PdfDownloadName;
+use App\Documents\SignatureSealImage;
 use App\Models\MushakInvoice;
 use App\Quotations\QuotationPdfRenderer;
 use App\Verification\VerificationMark;
@@ -49,12 +50,14 @@ final class TaxPdfRenderer
             'invoice' => $invoice,
             'lines' => $invoice->lines,
             'draftCompany' => $draft ? $this->letterhead->letterhead() : null,
-            'signatureDataUri' => $draft
-                ? $this->letterhead->signatureDataUri()
-                : $this->companies->signatureDataUri(is_array($snapshot) ? $snapshot : null),
-            'sealDataUri' => $draft
-                ? $this->letterhead->sealDataUri()
-                : $this->companies->sealDataUri(is_array($snapshot) ? $snapshot : null),
+            'signatureSealDataUri' => SignatureSealImage::composite(
+                $draft
+                    ? $this->letterhead->sealDataUri()
+                    : $this->companies->sealDataUri(is_array($snapshot) ? $snapshot : null),
+                $draft
+                    ? $this->letterhead->signatureDataUri()
+                    : $this->companies->signatureDataUri(is_array($snapshot) ? $snapshot : null),
+            ),
             'verification' => $this->verification->for($invoice),
         ];
     }

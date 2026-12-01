@@ -2,11 +2,16 @@
 
 namespace App\Quotations;
 
+use App\Models\CommercialInvoiceLine;
+use App\Models\DeliveryChallanLine;
+use App\Models\MushakInvoiceLine;
 use App\Models\Party;
 use App\Models\Quotation;
+use App\Models\QuotationLine;
 use App\Models\QuotationRevision;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Support\Decimal;
 use App\Support\Money;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
@@ -215,6 +220,12 @@ final class QuotationWriter
     }
 
     /**
+     * An unchanged line is kept in place so a delivery challan, commercial
+     * invoice, or Mushak 6.3 that references the line keeps its reference.
+     * Lines cannot be updated in place, so a changed or removed line is
+     * deleted; a referenced line refuses to be deleted and is rejected
+     * with a plain message instead of a foreign-key error.
+     *
      * @param  list<array{position: int, description: string, unit: string, quantity: string, unit_price: string, line_total: string}>  $lines
      */
     private function replaceLines(QuotationRevision $revision, array $lines): void
@@ -223,15 +234,70 @@ final class QuotationWriter
             throw new QuotationRuleException('lines', 'Issued lines cannot be replaced.');
         }
 
-        foreach ($revision->lines()->get() as $existing) {
-            if ($existing->delete() !== true) {
+        $existing = $revision->lines()->get()->keyBy(
+            fn (QuotationLine $line): int => (int) $line->getAttribute('position'),
+        );
+        $kept = [];
+
+        foreach ($lines as $line) {
+            $position = (int) $line['position'];
+            $current = $existing->get($position);
+
+            if ($current instanceof QuotationLine && $this->lineIsUnchanged($current, $line)) {
+                $kept[$position] = true;
+            }
+        }
+
+        foreach ($existing as $position => $current) {
+            if (isset($kept[$position])) {
+                continue;
+            }
+
+            if ($this->lineIsReferenced((int) $current->getKey())) {
+                throw new QuotationRuleException('lines', 'A line on this quotation is already used by a delivery challan, commercial invoice, or Mushak 6.3 and cannot be changed or removed. Create a new revision instead, or remove the downstream document first.');
+            }
+
+            if ($current->delete() !== true) {
                 throw new QuotationRuleException('lines', 'Draft lines could not be replaced.');
             }
         }
 
         foreach ($lines as $line) {
+            if (isset($kept[(int) $line['position']])) {
+                continue;
+            }
+
             $revision->lines()->create($line);
         }
+    }
+
+    /**
+     * @param  array{position: int, description: string, unit: string, quantity: string, unit_price: string, line_total: string}  $line
+     */
+    private function lineIsUnchanged(QuotationLine $existing, array $line): bool
+    {
+        if ((string) $existing->getAttribute('description') !== $line['description']) {
+            return false;
+        }
+
+        if ((string) $existing->getAttribute('unit') !== $line['unit']) {
+            return false;
+        }
+
+        foreach (['quantity', 'unit_price', 'line_total'] as $key) {
+            if (Decimal::of($existing->decimalAttribute($key))->compare(Decimal::of($line[$key])) !== 0) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function lineIsReferenced(int $lineId): bool
+    {
+        return DeliveryChallanLine::query()->where('quotation_line_id', $lineId)->exists()
+            || CommercialInvoiceLine::query()->where('quotation_line_id', $lineId)->exists()
+            || MushakInvoiceLine::query()->where('quotation_line_id', $lineId)->exists();
     }
 
     /**

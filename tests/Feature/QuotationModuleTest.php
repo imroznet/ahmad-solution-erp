@@ -203,6 +203,101 @@ class QuotationModuleTest extends TestCase
         $this->assertInstanceOf(QuotationRevision::class, QuotationRevision::query()->find($quotation->current_revision_id));
     }
 
+    public function test_a_manual_quotation_number_is_used_when_the_user_may_edit_it(): void
+    {
+        $sales = $this->userWithRole('sales-executive');
+        $this->grantQuotationNumberPermission($sales);
+        $customer = $this->party();
+
+        $this->actingAs($sales)->post('/quotations', $this->payload($customer, ['number' => 'CUSTOM-001']))->assertRedirect();
+        $quotation = Quotation::query()->firstOrFail();
+        $this->assertSame('CUSTOM-001', $quotation->stringAttribute('number'));
+
+        // The automatic sequence was not consumed by the manual number.
+        $this->actingAs($sales)->post('/quotations', $this->payload($customer))->assertRedirect();
+        $second = Quotation::query()->orderBy('id')->get()->last();
+        $this->assertNotNull($second);
+        $this->assertSame('QT-2026-0001', $second->stringAttribute('number'));
+    }
+
+    public function test_a_blank_manual_number_keeps_the_automatic_number(): void
+    {
+        $sales = $this->userWithRole('sales-executive');
+        $this->grantQuotationNumberPermission($sales);
+        $customer = $this->party();
+
+        $this->actingAs($sales)->post('/quotations', $this->payload($customer, ['number' => '']))->assertRedirect();
+        $quotation = Quotation::query()->firstOrFail();
+        $this->assertSame('QT-2026-0001', $quotation->stringAttribute('number'));
+    }
+
+    public function test_a_manual_number_is_ignored_without_the_permission(): void
+    {
+        $sales = $this->userWithRole('sales-executive');
+        $customer = $this->party();
+
+        $this->actingAs($sales)->post('/quotations', $this->payload($customer, ['number' => 'CUSTOM-001']))->assertRedirect();
+        $quotation = Quotation::query()->firstOrFail();
+        $this->assertSame('QT-2026-0001', $quotation->stringAttribute('number'));
+    }
+
+    public function test_a_duplicate_manual_number_is_rejected(): void
+    {
+        $sales = $this->userWithRole('sales-executive');
+        $this->grantQuotationNumberPermission($sales);
+        $customer = $this->party();
+
+        $this->actingAs($sales)->post('/quotations', $this->payload($customer, ['number' => 'CUSTOM-001']))->assertRedirect();
+        $this->actingAs($sales)->post('/quotations', $this->payload($customer, ['number' => 'CUSTOM-001']))->assertSessionHasErrors('number');
+        $this->assertSame(1, Quotation::query()->count());
+    }
+
+    public function test_a_draft_number_can_be_changed_by_a_user_who_may_edit_it(): void
+    {
+        $sales = $this->userWithRole('sales-executive');
+        $this->grantQuotationNumberPermission($sales);
+        $customer = $this->party();
+        $this->actingAs($sales)->post('/quotations', $this->payload($customer))->assertRedirect();
+        $quotation = Quotation::query()->firstOrFail();
+        $this->assertSame('QT-2026-0001', $quotation->stringAttribute('number'));
+
+        $this->actingAs($sales)->put(route('quotations.update', $quotation), $this->payload($customer, ['number' => 'REVISED-77']))->assertRedirect();
+        $this->assertSame('REVISED-77', $quotation->fresh()?->stringAttribute('number'));
+    }
+
+    public function test_a_draft_number_is_unchanged_without_the_permission(): void
+    {
+        $sales = $this->userWithRole('sales-executive');
+        $customer = $this->party();
+        $this->actingAs($sales)->post('/quotations', $this->payload($customer))->assertRedirect();
+        $quotation = Quotation::query()->firstOrFail();
+
+        $this->actingAs($sales)->put(route('quotations.update', $quotation), $this->payload($customer, ['number' => 'REVISED-77']))->assertRedirect();
+        $this->assertSame('QT-2026-0001', $quotation->fresh()?->stringAttribute('number'));
+    }
+
+    public function test_changing_a_number_to_one_already_in_use_is_rejected(): void
+    {
+        $sales = $this->userWithRole('sales-executive');
+        $this->grantQuotationNumberPermission($sales);
+        $customer = $this->party();
+        $this->actingAs($sales)->post('/quotations', $this->payload($customer, ['number' => 'CUSTOM-001']))->assertRedirect();
+        $this->actingAs($sales)->post('/quotations', $this->payload($customer))->assertRedirect();
+        $second = Quotation::query()->orderBy('id')->get()->last();
+        $this->assertNotNull($second);
+
+        $this->actingAs($sales)->put(route('quotations.update', $second), $this->payload($customer, ['number' => 'CUSTOM-001']))->assertSessionHasErrors('number');
+        $this->assertSame('QT-2026-0001', $second->fresh()?->stringAttribute('number'));
+    }
+
+    private function grantQuotationNumberPermission(\App\Models\User $user): void
+    {
+        $permission = Permission::query()->where('slug', 'quotations.edit_number')->firstOrFail();
+        $role = $user->roles()->firstOrFail();
+        $role->permissions()->syncWithoutDetaching([$permission->id]);
+        $user->unsetRelation('roles');
+    }
+
     private function party(string $role = 'customer', array $overrides = []): Party
     {
         $party = Party::query()->create(array_merge([

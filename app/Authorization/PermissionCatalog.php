@@ -90,6 +90,7 @@ final class PermissionCatalog
             self::permission(71, 'View measurement units', 'units.view', 'Units', 'View the measurement unit list used on quotation, challan, invoice, and Mushak lines.'),
             self::permission(72, 'Manage measurement units', 'units.manage', 'Units', 'Create, edit, deactivate, and delete measurement units. Existing line text is not rewritten.'),
             self::permission(73, 'Approve own quotations', 'quotations.approve_own', 'Quotations', 'Approve a submitted quotation the user created or submitted themself. Without it, a user can only approve quotations prepared by someone else.'),
+            self::permission(87, 'Edit quotation number', 'quotations.edit_number', 'Quotations', 'Enter or change a quotation number manually. The automatic number is used when this is left blank. Any unique number is accepted.'),
             self::permission(74, 'Manage the public site', 'public_site.manage', 'Administration', 'Show or hide the public website while it is under maintenance. This does not hide the ERP.'),
             self::permission(75, 'View accounting', 'accounting.view', 'Accounting', 'Open the accounting screens.'),
             self::permission(76, 'View chart of accounts', 'chart_of_accounts.view', 'Accounting', 'View account codes, names, types, and bank or MFS details.'),

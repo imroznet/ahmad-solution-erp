@@ -134,7 +134,7 @@ jobs:
           sales_suppliers=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permission_role pr JOIN roles r ON r.id = pr.role_id JOIN permissions p ON p.id = pr.permission_id WHERE r.slug='sales-executive' AND p.slug='suppliers.view'" asl_erp)
           test "$sales_suppliers" = "0"
           quotation_permissions=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permissions WHERE permission_group='Quotations'" asl_erp)
-          test "$quotation_permissions" = "10"
+          test "$quotation_permissions" = "11"
           sales_self_approval=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permission_role pr JOIN roles r ON r.id = pr.role_id JOIN permissions p ON p.id = pr.permission_id WHERE r.slug='sales-manager' AND p.slug='quotations.approve_own'" asl_erp)
           test "$sales_self_approval" = "0"
           super_self_approval=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permission_role pr JOIN roles r ON r.id = pr.role_id JOIN permissions p ON p.id = pr.permission_id WHERE r.slug='super-administrator' AND p.slug='quotations.approve_own'" asl_erp)
@@ -289,7 +289,7 @@ jobs:
           upgraded_quotations=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permissions WHERE slug='quotations.view'" asl_upgrade)
           test "$upgraded_quotations" = "1"
           upgraded_quotation_group=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permissions WHERE permission_group='Quotations'" asl_upgrade)
-          test "$upgraded_quotation_group" = "10"
+          test "$upgraded_quotation_group" = "11"
           upgraded_self_approval=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permission_role pr JOIN roles r ON r.id = pr.role_id JOIN permissions p ON p.id = pr.permission_id WHERE r.slug='sales-manager' AND p.slug='quotations.approve_own'" asl_upgrade)
           test "$upgraded_self_approval" = "0"
           upgraded_super_self=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permission_role pr JOIN roles r ON r.id = pr.role_id JOIN permissions p ON p.id = pr.permission_id WHERE r.slug='super-administrator' AND p.slug='quotations.approve_own'" asl_upgrade)

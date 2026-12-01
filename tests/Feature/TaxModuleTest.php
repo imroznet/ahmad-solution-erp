@@ -825,6 +825,29 @@ class TaxModuleTest extends TestCase
         $this->assertSame(0, Decimal::of($mushak->decimalAttribute('total_final'))->compare(Decimal::of($revision->total)));
     }
 
+    public function test_a_manual_quotation_number_is_shown_on_the_linked_invoice(): void
+    {
+        [$sales, $manager, $accountant] = $this->team();
+        $customer = $this->party();
+        $this->grantQuotationNumberPermission($sales);
+        $quotation = $this->acceptedQuotation($sales, $manager, $customer, ['number' => 'CUSTOM-001']);
+        $this->assertSame('CUSTOM-001', $quotation->stringAttribute('number'));
+
+        // The invoice reads the number from the quotation, so the manual
+        // number is what the linked document shows.
+        $invoice = $this->issuedInvoice($sales, $manager, $customer, $quotation);
+        $invoice->loadMissing('quotation');
+        $this->assertSame('CUSTOM-001', $invoice->quotation?->stringAttribute('number'));
+    }
+
+    private function grantQuotationNumberPermission(User $user): void
+    {
+        $permission = Permission::query()->where('slug', 'quotations.edit_number')->firstOrFail();
+        $role = $user->roles()->firstOrFail();
+        $role->permissions()->syncWithoutDetaching([$permission->id]);
+        $user->unsetRelation('roles');
+    }
+
     private function issuedInvoice(User $sales, User $manager, Party $customer, ?Quotation $quotation = null): CommercialInvoice
     {
         $quotation ??= $this->acceptedQuotation($sales, $manager, $customer);

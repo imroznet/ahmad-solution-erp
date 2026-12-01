@@ -32,6 +32,11 @@ final class QuotationAuthorizer
         return $user->hasPermission('quotations.create') && $this->canAccessCustomerQuotations($user);
     }
 
+    public function canEditNumber(User $user): bool
+    {
+        return $user->hasPermission('quotations.edit_number');
+    }
+
     public function canUpdate(User $user, Quotation $quotation): bool
     {
         return $user->hasPermission('quotations.update')

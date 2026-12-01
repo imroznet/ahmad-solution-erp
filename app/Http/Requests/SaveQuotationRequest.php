@@ -9,6 +9,7 @@ use App\Quotations\QuotationAuthorizer;
 use App\Quotations\QuotationCalculator;
 use App\Quotations\QuotationRuleException;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class SaveQuotationRequest extends FormRequest
@@ -45,8 +46,17 @@ class SaveQuotationRequest extends FormRequest
     public function rules(): array
     {
         $maxLines = (int) config('asl.quotations.max_lines', 50);
+        $quotation = $this->route('quotation');
+        $numberRule = ['nullable', 'string', 'max:100'];
+
+        if ($quotation instanceof Quotation) {
+            $numberRule[] = Rule::unique('quotations', 'number')->ignore($quotation->getKey());
+        } else {
+            $numberRule[] = Rule::unique('quotations', 'number');
+        }
 
         return [
+            'number' => $numberRule,
             'party_id' => ['required', 'integer'],
             'quotation_date' => ['required', 'date_format:Y-m-d'],
             'valid_until' => ['required', 'date_format:Y-m-d', 'after_or_equal:quotation_date'],
@@ -93,6 +103,7 @@ class SaveQuotationRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->blankToNull([
+            'number',
             'contact_id',
             'billing_address_id',
             'shipping_address_id',
@@ -104,6 +115,15 @@ class SaveQuotationRequest extends FormRequest
             'adjustment_amount',
             'adjustment_reason',
         ]);
+
+        // A manual number is only honoured for a holder of
+        // quotations.edit_number. Anyone else submits the form as if the
+        // field were not there, so a crafted request cannot set a number.
+        $user = $this->user();
+
+        if (! $user instanceof User || ! $user->hasPermission('quotations.edit_number')) {
+            $this->merge(['number' => null]);
+        }
 
         $lines = $this->input('lines', []);
 

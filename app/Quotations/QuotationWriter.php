@@ -24,19 +24,45 @@ final class QuotationWriter
     ) {}
 
     /**
+     * A manual number is only honoured for a holder of
+     * quotations.edit_number. Anyone else gets the automatic number, and a
+     * blank field means the automatic number (on create) or no change (on
+     * edit). The number is free-form; only uniqueness is enforced.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    private function manualNumber(User $actor, array $input): ?string
+    {
+        if (! $actor->hasPermission('quotations.edit_number')) {
+            return null;
+        }
+
+        $number = $input['number'] ?? null;
+
+        if (! is_string($number)) {
+            return null;
+        }
+
+        $number = trim($number);
+
+        return $number === '' ? null : $number;
+    }
+
+    /**
      * @param  array<string, mixed>  $input
      */
     public function create(User $actor, array $input): Quotation
     {
         $attempt = 0;
+        $manualNumber = $this->manualNumber($actor, $input);
 
         while (true) {
             try {
-                return DB::transaction(function () use ($actor, $input): Quotation {
+                return DB::transaction(function () use ($actor, $input, $manualNumber): Quotation {
                     $party = $this->lock->activeCustomer($this->integer($input, 'party_id'));
                     $prepared = $this->prepare($party, $input);
                     $quotation = Quotation::query()->create([
-                        'number' => $this->numbers->allocate(),
+                        'number' => $manualNumber ?? $this->numbers->allocate(),
                         'party_id' => $party->getKey(),
                         'party_role' => 'customer',
                         'status' => QuotationStatus::DRAFT,
@@ -50,6 +76,12 @@ final class QuotationWriter
                     return $quotation;
                 }, 5);
             } catch (UniqueConstraintViolationException $exception) {
+                // A manual number that collides cannot be fixed by retrying
+                // with the same number; say so plainly instead of looping.
+                if ($manualNumber !== null) {
+                    throw new QuotationRuleException('number', 'This quotation number is already in use.');
+                }
+
                 $attempt++;
 
                 if ($attempt >= 5 || ! str_contains($exception->getMessage(), 'quotations')) {
@@ -78,6 +110,11 @@ final class QuotationWriter
             $quotation->party_id = $party->getKey();
             $quotation->party_role = 'customer';
             $quotation->status = QuotationStatus::DRAFT;
+
+            if (($manualNumber = $this->manualNumber($actor, $input)) !== null) {
+                $quotation->number = $manualNumber;
+            }
+
             $quotation->save();
             $this->audit->record(
                 'quotation_revised',
@@ -109,6 +146,11 @@ final class QuotationWriter
             $revision = $this->storeRevision($quotation, $nextNumber, $actor, $prepared);
             $quotation->current_revision_id = $revision->getKey();
             $quotation->status = QuotationStatus::DRAFT;
+
+            if (($manualNumber = $this->manualNumber($actor, $input)) !== null) {
+                $quotation->number = $manualNumber;
+            }
+
             $quotation->save();
             $this->audit->record('quotation_revision_created', $quotation, newValues: [
                 ...$this->auditPayload($quotation, $revision),

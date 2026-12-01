@@ -83,6 +83,19 @@
                 <label for="valid_until" class="block text-sm font-medium">Valid until</label>
                 <input id="valid_until" name="valid_until" type="date" required value="{{ $valid }}" class="mt-1 w-full rounded border border-line px-3 py-2 text-sm">
             </div>
+            @if (auth()->user()?->hasPermission('quotations.edit_number'))
+                <div>
+                    <label for="number" class="block text-sm font-medium">Quotation number</label>
+                    <input id="number" name="number" type="text" maxlength="100" value="{{ old('number', $mode === 'create' ? '' : $quotation->stringAttribute('number')) }}" placeholder="{{ $mode === 'create' ? 'Leave blank for the next automatic number' : '' }}" class="mt-1 w-full rounded border border-line px-3 py-2 text-sm">
+                    <p class="mt-1 text-xs text-muted">
+                        @if ($mode === 'create')
+                            Optional. Leave blank and the next automatic number is used. Any unique number is accepted.
+                        @else
+                            Changing the number updates it on the linked challan, invoice, and Mushak 6.3 as well.
+                        @endif
+                    </p>
+                </div>
+            @endif
         </div>
 
         <fieldset class="rounded border border-line bg-white p-3">

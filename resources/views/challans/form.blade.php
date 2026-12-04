@@ -76,7 +76,8 @@
                             <td class="px-3 py-2">{{ $row['delivered'] }}</td>
                             <td class="px-3 py-2">
                                 <input type="hidden" name="lines[{{ $index }}][quotation_line_id]" value="{{ $row['id'] }}">
-                                <input name="lines[{{ $index }}][quantity]" value="{{ $row['quantity'] }}" inputmode="decimal" class="w-32 rounded border border-line px-3 py-2 text-sm" aria-label="Quantity for {{ $row['description'] }}">
+                                <input name="lines[{{ $index }}][quantity]" value="{{ $row['quantity'] }}" inputmode="decimal" data-remaining="{{ $row['remaining'] }}" class="w-32 rounded border border-line px-3 py-2 text-sm" aria-label="Quantity for {{ $row['description'] }}">
+                                <p class="over-delivery-warning mt-1 hidden text-sm text-amber-800">More than the remaining accepted quantity. It will be saved as entered.</p>
                             </td>
                         </tr>
                     @endforeach
@@ -85,4 +86,20 @@
         </div>
         <button type="submit" class="rounded bg-brand px-3 py-2 text-sm font-medium text-white">Save draft</button>
     </form>
+    <script>
+        document.querySelectorAll('input[data-remaining]').forEach(function (input) {
+            var warning = input.parentElement.querySelector('.over-delivery-warning');
+
+            function check() {
+                var quantity = parseFloat(input.value);
+                var remaining = parseFloat(input.dataset.remaining);
+                var over = !isNaN(quantity) && !isNaN(remaining) && quantity > remaining;
+
+                if (warning) warning.classList.toggle('hidden', !over);
+            }
+
+            input.addEventListener('input', check);
+            check();
+        });
+    </script>
 </x-layouts.app>

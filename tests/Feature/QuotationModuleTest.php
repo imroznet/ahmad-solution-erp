@@ -331,6 +331,11 @@ class QuotationModuleTest extends TestCase
 
         $lineId = $quotation->currentRevision()->firstOrFail()->lines()->firstOrFail()->id;
 
+        // The guard below only fires if the challan line actually exists;
+        // assert that first so a failed challan creation cannot masquerade
+        // as a passing guard.
+        $this->assertDatabaseHas('delivery_challan_lines', ['quotation_line_id' => $lineId]);
+
         DB::table('quotations')->where('id', $quotation->id)->update(['status' => QuotationStatus::DRAFT]);
         DB::table('quotation_revisions')->where('quotation_id', $quotation->id)->update(['status' => QuotationStatus::DRAFT]);
 

@@ -20,6 +20,8 @@ class CommercialInvoiceEvent extends Model
 
     public const VOIDED = 'voided';
 
+    public const REVERTED = 'reverted';
+
     public $timestamps = false;
 
     protected static function booted(): void

@@ -8,12 +8,15 @@ use App\Documents\DocumentAuthorizer;
 use App\Documents\DocumentBalance;
 use App\Documents\DocumentListing;
 use App\Documents\DocumentPdfRenderer;
+use App\Documents\DocumentRevert;
 use App\Http\Controllers\Concerns\AttemptsDocument;
 use App\Http\Requests\AcknowledgeChallanRequest;
 use App\Http\Requests\DispatchChallanRequest;
+use App\Http\Requests\RevertDocumentRequest;
 use App\Http\Requests\SaveChallanRequest;
 use App\Http\Requests\VoidDocumentRequest;
 use App\Models\DeliveryChallan;
+use App\Models\DeliveryChallanEvent;
 use App\Models\Quotation;
 use App\Models\QuotationRevision;
 use App\Models\User;
@@ -76,11 +79,30 @@ class ChallanController extends Controller
         return redirect()->route('challans.show', $challan)->with('status', 'Draft delivery challan saved. It has no number until it is issued.');
     }
 
-    public function show(DeliveryChallan $challan): View
+    public function show(DeliveryChallan $challan, DocumentBalance $balances): View
     {
         $challan = $this->visibleChallan($challan, $this->authorizer);
         $challan->load(['lines', 'events.actor', 'quotation', 'revision', 'createdBy', 'issuedBy', 'dispatchedBy', 'acknowledgedBy', 'voidedBy']);
         $user = $this->documentActor();
+        $hasOverDelivery = false;
+
+        foreach ($challan->lines as $line) {
+            $delivered = Decimal::of($balances->deliveredQuantity((int) $line->quotation_line_id, (int) $challan->getKey()))
+                ->plus(Decimal::of($line->decimalAttribute('quantity')));
+
+            if ($delivered->compare(Decimal::of($line->decimalAttribute('accepted_quantity'))) > 0) {
+                $hasOverDelivery = true;
+                break;
+            }
+        }
+
+        $revertReason = null;
+        $revertEvent = $challan->events->where('event', 'reverted')->sortByDesc('id')->first();
+
+        if ($revertEvent instanceof DeliveryChallanEvent) {
+            $remarks = $revertEvent->getAttribute('remarks');
+            $revertReason = is_string($remarks) && $remarks !== '' ? $remarks : null;
+        }
 
         return view('challans.show', [
             'challan' => $challan,
@@ -89,7 +111,11 @@ class ChallanController extends Controller
             'canDispatch' => $this->authorizer->canDispatchChallan($user, $challan),
             'canAcknowledge' => $this->authorizer->canAcknowledgeChallan($user, $challan),
             'canVoid' => $this->authorizer->canVoidChallan($user, $challan),
+            'canRevert' => $this->authorizer->canRevertChallan($user, $challan),
+            'canDelete' => $this->authorizer->canDeleteChallan($user, $challan),
             'canPdf' => $this->authorizer->canDownloadChallan($user, $challan),
+            'hasOverDelivery' => $hasOverDelivery,
+            'revertReason' => $revertReason,
         ]);
     }
 
@@ -145,6 +171,26 @@ class ChallanController extends Controller
         return redirect()->route('challans.show', $challan)->with('status', 'Delivery challan voided. The record was kept.');
     }
 
+    public function revert(RevertDocumentRequest $request, DeliveryChallan $challan, DocumentRevert $revert): RedirectResponse
+    {
+        $challan = $this->visibleChallan($challan, $this->authorizer);
+        $actor = $this->documentActor();
+        abort_unless($actor->isSuperAdministrator(), 403);
+        $this->attemptDocument(fn () => $revert->revertChallan($challan, $actor, (string) $request->validated('revert_reason')));
+
+        return redirect()->route('challans.show', $challan)->with('status', 'Delivery challan reverted to draft. The number was kept.');
+    }
+
+    public function destroy(DeliveryChallan $challan, DocumentRevert $revert): RedirectResponse
+    {
+        $challan = $this->visibleChallan($challan, $this->authorizer);
+        $actor = $this->documentActor();
+        abort_unless($actor->isSuperAdministrator(), 403);
+        $this->attemptDocument(fn () => $revert->deleteChallan($challan, $actor));
+
+        return redirect()->route('challans.index')->with('status', 'Delivery challan deleted.');
+    }
+
     public function pdf(DeliveryChallan $challan, DocumentPdfRenderer $renderer, AuditLogger $audit): Response
     {
         $challan = $this->visibleChallan($challan, $this->authorizer);
@@ -195,6 +241,7 @@ class ChallanController extends Controller
                 'unit' => $savedUnit[$lineId] ?? $line->unit,
                 'accepted' => $line->quantityLabel(),
                 'delivered' => QuotationCalculator::formatQuantity($delivered),
+                'remaining' => QuotationCalculator::formatQuantity((string) $remaining->toScale(4)),
                 'quantity' => $old[$lineId] ?? $default,
             ];
         }

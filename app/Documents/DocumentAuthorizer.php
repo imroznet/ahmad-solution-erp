@@ -69,6 +69,22 @@ final class DocumentAuthorizer
             && in_array($challan->stringAttribute('status'), [DocumentStatus::DRAFT, DocumentStatus::ISSUED], true);
     }
 
+    public function canRevertChallan(User $user, DeliveryChallan $challan): bool
+    {
+        return $user->isSuperAdministrator()
+            && $user->hasPermission('challans.revert')
+            && $this->canViewChallan($user, $challan)
+            && $challan->stringAttribute('status') === DocumentStatus::ISSUED;
+    }
+
+    public function canDeleteChallan(User $user, DeliveryChallan $challan): bool
+    {
+        return $user->isSuperAdministrator()
+            && $user->hasPermission('challans.revert')
+            && $this->canViewChallan($user, $challan)
+            && $challan->stringAttribute('status') === DocumentStatus::DRAFT;
+    }
+
     public function canDownloadChallan(User $user, DeliveryChallan $challan): bool
     {
         return $user->hasPermission('challans.pdf') && $this->canViewChallan($user, $challan);
@@ -107,6 +123,22 @@ final class DocumentAuthorizer
         return $user->hasPermission('invoices.void')
             && $this->canViewInvoice($user, $invoice)
             && in_array($invoice->stringAttribute('status'), [DocumentStatus::DRAFT, DocumentStatus::ISSUED], true);
+    }
+
+    public function canRevertInvoice(User $user, CommercialInvoice $invoice): bool
+    {
+        return $user->isSuperAdministrator()
+            && $user->hasPermission('invoices.revert')
+            && $this->canViewInvoice($user, $invoice)
+            && $invoice->stringAttribute('status') === DocumentStatus::ISSUED;
+    }
+
+    public function canDeleteInvoice(User $user, CommercialInvoice $invoice): bool
+    {
+        return $user->isSuperAdministrator()
+            && $user->hasPermission('invoices.revert')
+            && $this->canViewInvoice($user, $invoice)
+            && $invoice->stringAttribute('status') === DocumentStatus::DRAFT;
     }
 
     public function canDownloadInvoice(User $user, CommercialInvoice $invoice): bool

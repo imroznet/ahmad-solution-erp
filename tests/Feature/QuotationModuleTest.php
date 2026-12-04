@@ -13,12 +13,32 @@ use App\Quotations\QuotationModuleInstaller;
 use App\Quotations\QuotationModuleSql;
 use App\Quotations\QuotationStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class QuotationModuleTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Freeze time inside the quotation validity window. The payload
+        // uses valid_until 2026-12-01, and respond() marks the quotation
+        // expired (and refuses the acceptance) once the real date passes
+        // it, which silently breaks the challan setup in the
+        // referenced-line tests. DeliveryDocumentTest and DocumentRevertTest
+        // freeze to the same date.
+        Carbon::setTestNow(Carbon::parse('2026-11-04 10:00:00', 'Asia/Dhaka'));
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
 
     public function test_guests_and_unrelated_roles_cannot_open_quotations(): void
     {

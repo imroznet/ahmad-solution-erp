@@ -277,7 +277,7 @@ final class DocumentRevert
             DB::table('delivery_challan_lines')->where('delivery_challan_id', $challanId)->delete();
             DB::table('delivery_challan_events')->where('delivery_challan_id', $challanId)->delete();
             DB::table('document_verifications')->where('document_type', 'delivery_challan')->where('document_id', $challanId)->delete();
-            DB::table('delivery_challans')->whereKey($challanId)->delete();
+            DB::table('delivery_challans')->where('id', $challanId)->delete();
             $this->audit->record('delivery_challan_deleted', $challan, oldValues: $payload, actor: $actor);
         }, 'delivery_challans');
     }
@@ -346,13 +346,13 @@ final class DocumentRevert
                 DB::table('mushak_invoice_lines')->where('mushak_invoice_id', $mushakId)->delete();
                 DB::table('mushak_invoice_events')->where('mushak_invoice_id', $mushakId)->delete();
                 DB::table('document_verifications')->where('document_type', 'mushak_invoice')->where('document_id', $mushakId)->delete();
-                DB::table('mushak_invoices')->whereKey($mushakId)->delete();
+                DB::table('mushak_invoices')->where('id', $mushakId)->delete();
             }
 
             DB::table('commercial_invoice_lines')->where('commercial_invoice_id', $invoiceId)->delete();
             DB::table('commercial_invoice_events')->where('commercial_invoice_id', $invoiceId)->delete();
             DB::table('document_verifications')->where('document_type', 'commercial_invoice')->where('document_id', $invoiceId)->delete();
-            DB::table('commercial_invoices')->whereKey($invoiceId)->delete();
+            DB::table('commercial_invoices')->where('id', $invoiceId)->delete();
             $this->audit->record('commercial_invoice_deleted', $invoice, oldValues: $payload, actor: $actor);
         }, 'commercial_invoices');
     }
@@ -399,7 +399,7 @@ final class DocumentRevert
             DB::table('quotation_responses')->whereIn('quotation_revision_id', $revisionIds)->delete();
             DB::table('document_verifications')->where('document_type', 'quotation_revision')->whereIn('document_id', $revisionIds)->delete();
             DB::table('quotation_revisions')->where('quotation_id', $quotationId)->delete();
-            DB::table('quotations')->whereKey($quotationId)->delete();
+            DB::table('quotations')->where('id', $quotationId)->delete();
             $this->audit->record('quotation_deleted', $quotation, oldValues: $payload, actor: $actor);
         });
     }

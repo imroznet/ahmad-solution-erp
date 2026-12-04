@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Documents\DocumentRevert;
 use App\Http\Controllers\Concerns\AttemptsQuotation;
 use App\Http\Requests\CancelQuotationRequest;
 use App\Http\Requests\QuotationDecisionRequest;
 use App\Http\Requests\RespondQuotationRequest;
+use App\Http\Requests\RevertDocumentRequest;
 use App\Http\Requests\SendQuotationRequest;
 use App\Models\Quotation;
 use App\Quotations\QuotationAuthorizer;
@@ -51,6 +53,26 @@ class QuotationWorkflowController extends Controller
         $this->attemptQuotation(fn () => $workflow->returnToDraft($quotation, $actor, is_string($remarks) ? $remarks : ''));
 
         return redirect()->route('quotations.show', $quotation)->with('status', 'Quotation returned to draft.');
+    }
+
+    public function revert(RevertDocumentRequest $request, Quotation $quotation, DocumentRevert $revert): RedirectResponse
+    {
+        $quotation = $this->visibleQuotation($quotation, $this->authorizer);
+        $actor = $this->quotationActor();
+        abort_unless($actor->isSuperAdministrator(), 403);
+        $this->attemptQuotation(fn () => $revert->revertQuotation($quotation, $actor, (string) $request->validated('revert_reason')));
+
+        return redirect()->route('quotations.show', $quotation)->with('status', 'Quotation reverted to draft. The acceptance was removed; the same revision can be edited and sent again.');
+    }
+
+    public function destroy(Quotation $quotation, DocumentRevert $revert): RedirectResponse
+    {
+        $quotation = $this->visibleQuotation($quotation, $this->authorizer);
+        $actor = $this->quotationActor();
+        abort_unless($actor->isSuperAdministrator(), 403);
+        $this->attemptQuotation(fn () => $revert->deleteQuotation($quotation, $actor));
+
+        return redirect()->route('quotations.index')->with('status', 'Quotation deleted.');
     }
 
     public function send(SendQuotationRequest $request, Quotation $quotation, QuotationWorkflow $workflow): RedirectResponse

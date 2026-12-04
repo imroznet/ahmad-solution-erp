@@ -64,7 +64,7 @@ final class MushakRevert
             $locked->save();
 
             DB::table('mushak_invoices')
-                ->whereKey($locked->getKey())
+                ->where('id', $locked->getKey())
                 ->update(['commercial_invoice_id' => null]);
             DB::table('mushak_invoice_lines')
                 ->where('mushak_invoice_id', $locked->getKey())

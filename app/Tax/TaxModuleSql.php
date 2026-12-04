@@ -74,6 +74,7 @@ final class TaxModuleSql
         foreach ([
             '2026_11_08_100001_create_tax_tables',
             '2026_11_08_100002_grant_tax_module_access',
+            '2026_12_04_100001_make_mushak_links_nullable',
         ] as $migration) {
             $literal = AccessSqlExporter::sqlLiteral($migration);
             $lines[] = 'INSERT INTO `migrations` (`migration`, `batch`)';
@@ -141,7 +142,7 @@ CREATE TABLE IF NOT EXISTS `mushak_invoice_number_sequences` (
 CREATE TABLE IF NOT EXISTS `mushak_invoices` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `number` varchar(32) DEFAULT NULL,
-  `commercial_invoice_id` bigint unsigned NOT NULL,
+  `commercial_invoice_id` bigint unsigned DEFAULT NULL,
   `quotation_id` bigint unsigned NOT NULL,
   `status` varchar(20) NOT NULL,
   `buyer_source` varchar(20) NOT NULL,
@@ -204,9 +205,9 @@ CREATE TABLE IF NOT EXISTS `mushak_invoices` (
 CREATE TABLE IF NOT EXISTS `mushak_invoice_lines` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `mushak_invoice_id` bigint unsigned NOT NULL,
-  `commercial_invoice_line_id` bigint unsigned NOT NULL,
-  `quotation_line_id` bigint unsigned NOT NULL,
-  `delivery_challan_line_id` bigint unsigned NOT NULL,
+  `commercial_invoice_line_id` bigint unsigned DEFAULT NULL,
+  `quotation_line_id` bigint unsigned DEFAULT NULL,
+  `delivery_challan_line_id` bigint unsigned DEFAULT NULL,
   `position` smallint unsigned NOT NULL,
   `description` text NOT NULL,
   `source_description` text NOT NULL,
@@ -335,6 +336,63 @@ CREATE TABLE IF NOT EXISTS `ait_records` (
   CONSTRAINT `ait_records_voided_by_foreign` FOREIGN KEY (`voided_by`) REFERENCES `users` (`id`) ON DELETE SET NULL,
   CONSTRAINT `ait_records_created_by_foreign` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Make the Mushak 6.3 links nullable so an archived Mushak can be unlinked from its invoice.
+SET @mushak_invoice_link := (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'mushak_invoices'
+    AND COLUMN_NAME = 'commercial_invoice_id'
+    AND IS_NULLABLE = 'NO'
+);
+SET @sql := IF(@mushak_invoice_link > 0,
+  'ALTER TABLE `mushak_invoices` MODIFY COLUMN `commercial_invoice_id` bigint unsigned DEFAULT NULL',
+  'SELECT 1');
+PREPARE mushak_invoice_link FROM @sql;
+EXECUTE mushak_invoice_link;
+DEALLOCATE PREPARE mushak_invoice_link;
+
+SET @mushak_line_invoice_link := (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'mushak_invoice_lines'
+    AND COLUMN_NAME = 'commercial_invoice_line_id'
+    AND IS_NULLABLE = 'NO'
+);
+SET @sql := IF(@mushak_line_invoice_link > 0,
+  'ALTER TABLE `mushak_invoice_lines` MODIFY COLUMN `commercial_invoice_line_id` bigint unsigned DEFAULT NULL',
+  'SELECT 1');
+PREPARE mushak_line_invoice_link FROM @sql;
+EXECUTE mushak_line_invoice_link;
+DEALLOCATE PREPARE mushak_line_invoice_link;
+
+SET @mushak_line_quotation_link := (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'mushak_invoice_lines'
+    AND COLUMN_NAME = 'quotation_line_id'
+    AND IS_NULLABLE = 'NO'
+);
+SET @sql := IF(@mushak_line_quotation_link > 0,
+  'ALTER TABLE `mushak_invoice_lines` MODIFY COLUMN `quotation_line_id` bigint unsigned DEFAULT NULL',
+  'SELECT 1');
+PREPARE mushak_line_quotation_link FROM @sql;
+EXECUTE mushak_line_quotation_link;
+DEALLOCATE PREPARE mushak_line_quotation_link;
+
+SET @mushak_line_challan_link := (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'mushak_invoice_lines'
+    AND COLUMN_NAME = 'delivery_challan_line_id'
+    AND IS_NULLABLE = 'NO'
+);
+SET @sql := IF(@mushak_line_challan_link > 0,
+  'ALTER TABLE `mushak_invoice_lines` MODIFY COLUMN `delivery_challan_line_id` bigint unsigned DEFAULT NULL',
+  'SELECT 1');
+PREPARE mushak_line_challan_link FROM @sql;
+EXECUTE mushak_line_challan_link;
+DEALLOCATE PREPARE mushak_line_challan_link;
 SQL;
     }
 }

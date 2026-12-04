@@ -180,6 +180,7 @@ class MushakInvoice extends Model
             'draft' => 'Draft',
             'issued' => 'Issued',
             'void' => 'Void',
+            'archived' => 'Archived',
             default => $this->stringAttribute('status'),
         };
     }

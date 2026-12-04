@@ -169,4 +169,20 @@ final class QuotationAuthorizer
     {
         return $user->hasPermission('quotations.share') && $this->canView($user, $quotation);
     }
+
+    public function canRevert(User $user, Quotation $quotation): bool
+    {
+        return $user->isSuperAdministrator()
+            && $user->hasPermission('quotations.revert')
+            && $this->canView($user, $quotation)
+            && $quotation->stringAttribute('status') === QuotationStatus::ACCEPTED;
+    }
+
+    public function canDelete(User $user, Quotation $quotation): bool
+    {
+        return $user->isSuperAdministrator()
+            && $user->hasPermission('quotations.revert')
+            && $this->canView($user, $quotation)
+            && $quotation->stringAttribute('status') === QuotationStatus::DRAFT;
+    }
 }

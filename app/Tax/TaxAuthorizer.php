@@ -45,6 +45,14 @@ final class TaxAuthorizer
             && $mushak->stringAttribute('status') === 'issued';
     }
 
+    public function canRevertMushak(User $user, MushakInvoice $mushak): bool
+    {
+        return $user->isSuperAdministrator()
+            && $user->hasPermission('mushak.revert')
+            && $this->canViewMushak($user, $mushak)
+            && $mushak->stringAttribute('status') === 'issued';
+    }
+
     public function canDownloadMushak(User $user, MushakInvoice $mushak): bool
     {
         return $user->hasPermission('mushak.pdf') && $this->canViewMushak($user, $mushak);

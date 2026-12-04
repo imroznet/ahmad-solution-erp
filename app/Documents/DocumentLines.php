@@ -53,14 +53,10 @@ final class DocumentLines
             }
 
             $accepted = $source->decimalAttribute('quantity');
-            $combined = Decimal::of($this->balances->deliveredQuantity($lineId, $exceptChallanId))->plus(Decimal::of($row['quantity']));
 
-            if ($combined->compare(Decimal::of($accepted)) > 0) {
-                throw new DocumentRuleException(
-                    'lines.'.$index.'.quantity',
-                    'The delivered quantity for "'.$this->label($source).'" would be '.QuotationCalculator::formatQuantity((string) $combined).', which is above the accepted quantity of '.QuotationCalculator::formatQuantity($accepted).'.',
-                );
-            }
+            // Over-delivery is allowed: a challan may deliver more than the
+            // accepted quantity. The form and the show page warn about it,
+            // but the server does not block it.
 
             $built[] = [
                 'quotation_line_id' => $lineId,

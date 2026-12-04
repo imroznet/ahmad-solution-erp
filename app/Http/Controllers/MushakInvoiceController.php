@@ -4,11 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Accounting\AccountingException;
 use App\Documents\DocumentStatus;
+use App\Http\Requests\RevertDocumentRequest;
 use App\Models\CommercialInvoice;
 use App\Models\MushakInvoice;
+use App\Models\MushakInvoiceEvent;
 use App\Models\User;
 use App\Quotations\QuotationAuthorizer;
 use App\Services\AuditLogger;
+use App\Tax\MushakRevert;
 use App\Tax\MushakWriter;
 use App\Tax\TaxAuthorizer;
 use App\Tax\TaxPdfRenderer;
@@ -77,12 +80,22 @@ class MushakInvoiceController extends Controller
         abort_unless($this->authorizer->canViewMushak($user, $mushak), 404);
         $mushak->load('lines', 'commercialInvoice', 'events');
 
+        $revertReason = null;
+        $revertEvent = $mushak->events->where('event', 'reverted')->sortByDesc('id')->first();
+
+        if ($revertEvent instanceof MushakInvoiceEvent) {
+            $remarks = $revertEvent->getAttribute('remarks');
+            $revertReason = is_string($remarks) && $remarks !== '' ? $remarks : null;
+        }
+
         return view('tax.mushak.show', [
             'invoice' => $mushak,
             'canUpdate' => $this->authorizer->canUpdateMushak($user, $mushak),
             'canIssue' => $this->authorizer->canIssueMushak($user, $mushak),
             'canVoid' => $this->authorizer->canVoidMushak($user, $mushak),
+            'canRevert' => $this->authorizer->canRevertMushak($user, $mushak),
             'canPdf' => $this->authorizer->canDownloadMushak($user, $mushak),
+            'revertReason' => $revertReason,
         ]);
     }
 
@@ -166,6 +179,16 @@ class MushakInvoiceController extends Controller
         $this->attempt(fn (): MushakInvoice => $this->writer->void($user, $mushak, $reason));
 
         return redirect()->route('mushak.show', $mushak)->with('status', 'Mushak 6.3 voided. The record was kept.');
+    }
+
+    public function revert(RevertDocumentRequest $request, MushakInvoice $mushak, MushakRevert $revert): RedirectResponse
+    {
+        $user = $this->actor($request);
+        abort_unless($this->authorizer->canViewMushak($user, $mushak), 404);
+        abort_unless($user->isSuperAdministrator(), 403);
+        $this->attempt(fn (): MushakInvoice => $revert->revert($mushak, $user, (string) $request->validated('revert_reason')));
+
+        return redirect()->route('mushak.show', $mushak)->with('status', 'Mushak 6.3 archived. The link to the commercial invoice was removed and the posted journal was reversed.');
     }
 
     public function pdf(Request $request, MushakInvoice $mushak): Response

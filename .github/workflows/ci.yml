@@ -134,19 +134,27 @@ jobs:
           sales_suppliers=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permission_role pr JOIN roles r ON r.id = pr.role_id JOIN permissions p ON p.id = pr.permission_id WHERE r.slug='sales-executive' AND p.slug='suppliers.view'" asl_erp)
           test "$sales_suppliers" = "0"
           quotation_permissions=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permissions WHERE permission_group='Quotations'" asl_erp)
-          test "$quotation_permissions" = "11"
+          test "$quotation_permissions" = "12"
           sales_self_approval=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permission_role pr JOIN roles r ON r.id = pr.role_id JOIN permissions p ON p.id = pr.permission_id WHERE r.slug='sales-manager' AND p.slug='quotations.approve_own'" asl_erp)
           test "$sales_self_approval" = "0"
           super_self_approval=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permission_role pr JOIN roles r ON r.id = pr.role_id JOIN permissions p ON p.id = pr.permission_id WHERE r.slug='super-administrator' AND p.slug='quotations.approve_own'" asl_erp)
           test "$super_self_approval" = "1"
+          super_quotation_revert=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permission_role pr JOIN roles r ON r.id = pr.role_id JOIN permissions p ON p.id = pr.permission_id WHERE r.slug='super-administrator' AND p.slug='quotations.revert'" asl_erp)
+          test "$super_quotation_revert" = "1"
           challan_permissions=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permissions WHERE permission_group='Challans'" asl_erp)
-          test "$challan_permissions" = "8"
+          test "$challan_permissions" = "9"
+          super_challan_revert=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permission_role pr JOIN roles r ON r.id = pr.role_id JOIN permissions p ON p.id = pr.permission_id WHERE r.slug='super-administrator' AND p.slug='challans.revert'" asl_erp)
+          test "$super_challan_revert" = "1"
           invoice_permissions=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permissions WHERE permission_group='Invoices'" asl_erp)
-          test "$invoice_permissions" = "6"
+          test "$invoice_permissions" = "7"
+          super_invoice_revert=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permission_role pr JOIN roles r ON r.id = pr.role_id JOIN permissions p ON p.id = pr.permission_id WHERE r.slug='super-administrator' AND p.slug='invoices.revert'" asl_erp)
+          test "$super_invoice_revert" = "1"
           tax_rules=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permissions WHERE permission_group='Tax rules'" asl_erp)
           test "$tax_rules" = "5"
           mushak_permissions=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permissions WHERE permission_group='Mushak'" asl_erp)
-          test "$mushak_permissions" = "6"
+          test "$mushak_permissions" = "7"
+          super_mushak_revert=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permission_role pr JOIN roles r ON r.id = pr.role_id JOIN permissions p ON p.id = pr.permission_id WHERE r.slug='super-administrator' AND p.slug='mushak.revert'" asl_erp)
+          test "$super_mushak_revert" = "1"
           vds_permissions=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permissions WHERE permission_group='VDS'" asl_erp)
           test "$vds_permissions" = "4"
           ait_permissions=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permissions WHERE permission_group='AIT'" asl_erp)
@@ -289,11 +297,13 @@ jobs:
           upgraded_quotations=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permissions WHERE slug='quotations.view'" asl_upgrade)
           test "$upgraded_quotations" = "1"
           upgraded_quotation_group=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permissions WHERE permission_group='Quotations'" asl_upgrade)
-          test "$upgraded_quotation_group" = "11"
+          test "$upgraded_quotation_group" = "12"
           upgraded_self_approval=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permission_role pr JOIN roles r ON r.id = pr.role_id JOIN permissions p ON p.id = pr.permission_id WHERE r.slug='sales-manager' AND p.slug='quotations.approve_own'" asl_upgrade)
           test "$upgraded_self_approval" = "0"
           upgraded_super_self=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permission_role pr JOIN roles r ON r.id = pr.role_id JOIN permissions p ON p.id = pr.permission_id WHERE r.slug='super-administrator' AND p.slug='quotations.approve_own'" asl_upgrade)
           test "$upgraded_super_self" = "1"
+          upgraded_super_revert=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permission_role pr JOIN roles r ON r.id = pr.role_id JOIN permissions p ON p.id = pr.permission_id WHERE r.slug='super-administrator' AND p.slug='quotations.revert'" asl_upgrade)
+          test "$upgraded_super_revert" = "1"
           upgraded_sales_quotes=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permission_role pr JOIN roles r ON r.id = pr.role_id JOIN permissions p ON p.id = pr.permission_id WHERE r.slug='sales-executive' AND p.slug='quotations.view'" asl_upgrade)
           test "$upgraded_sales_quotes" = "1"
           upgraded_sales_approve=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permission_role pr JOIN roles r ON r.id = pr.role_id JOIN permissions p ON p.id = pr.permission_id WHERE r.slug='sales-executive' AND p.slug='quotations.approve'" asl_upgrade)
@@ -307,9 +317,13 @@ jobs:
           mysql --defaults-extra-file=/tmp/mysql-client.cnf asl_upgrade < deploy/upgrade-delivery-documents-module.sql
           mysql --defaults-extra-file=/tmp/mysql-client.cnf asl_upgrade < deploy/upgrade-delivery-documents-module.sql
           upgraded_challans=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permissions WHERE permission_group='Challans'" asl_upgrade)
-          test "$upgraded_challans" = "8"
+          test "$upgraded_challans" = "9"
           upgraded_invoices=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permissions WHERE permission_group='Invoices'" asl_upgrade)
-          test "$upgraded_invoices" = "6"
+          test "$upgraded_invoices" = "7"
+          upgraded_super_challan_revert=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permission_role pr JOIN roles r ON r.id = pr.role_id JOIN permissions p ON p.id = pr.permission_id WHERE r.slug='super-administrator' AND p.slug='challans.revert'" asl_upgrade)
+          test "$upgraded_super_challan_revert" = "1"
+          upgraded_super_invoice_revert=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permission_role pr JOIN roles r ON r.id = pr.role_id JOIN permissions p ON p.id = pr.permission_id WHERE r.slug='super-administrator' AND p.slug='invoices.revert'" asl_upgrade)
+          test "$upgraded_super_invoice_revert" = "1"
           upgraded_sales_challans=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permission_role pr JOIN roles r ON r.id = pr.role_id JOIN permissions p ON p.id = pr.permission_id WHERE r.slug='sales-executive' AND p.slug='challans.view'" asl_upgrade)
           test "$upgraded_sales_challans" = "1"
           upgraded_sales_void=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permission_role pr JOIN roles r ON r.id = pr.role_id JOIN permissions p ON p.id = pr.permission_id WHERE r.slug='sales-executive' AND p.slug='challans.void'" asl_upgrade)
@@ -370,7 +384,11 @@ jobs:
           mysql --defaults-extra-file=/tmp/mysql-client.cnf asl_upgrade < deploy/upgrade-tax-module.sql
           mysql --defaults-extra-file=/tmp/mysql-client.cnf asl_upgrade < deploy/upgrade-tax-module.sql
           upgraded_tax=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permissions WHERE permission_group IN ('Tax rules', 'Mushak', 'VDS', 'AIT')" asl_upgrade)
-          test "$upgraded_tax" = "19"
+          test "$upgraded_tax" = "20"
+          upgraded_super_mushak_revert=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permission_role pr JOIN roles r ON r.id = pr.role_id JOIN permissions p ON p.id = pr.permission_id WHERE r.slug='super-administrator' AND p.slug='mushak.revert'" asl_upgrade)
+          test "$upgraded_super_mushak_revert" = "1"
+          upgraded_mushak_link_migration=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM migrations WHERE migration='2026_12_04_100001_make_mushak_links_nullable'" asl_upgrade)
+          test "$upgraded_mushak_link_migration" = "1"
           upgraded_sales_mushak=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permission_role pr JOIN roles r ON r.id = pr.role_id JOIN permissions p ON p.id = pr.permission_id WHERE r.slug='sales-executive' AND p.slug='mushak.view'" asl_upgrade)
           test "$upgraded_sales_mushak" = "1"
           upgraded_sales_mushak_void=$(mysql --defaults-extra-file=/tmp/mysql-client.cnf -N -e "SELECT COUNT(*) FROM permission_role pr JOIN roles r ON r.id = pr.role_id JOIN permissions p ON p.id = pr.permission_id WHERE r.slug='sales-executive' AND p.slug='mushak.void'" asl_upgrade)

@@ -79,7 +79,7 @@ class DeliveryDocumentTest extends TestCase
         $this->assertSame($accepted->current_revision_id, DeliveryChallan::query()->firstOrFail()->quotation_revision_id);
     }
 
-    public function test_a_challan_keeps_the_accepted_snapshot_and_partial_deliveries_cannot_exceed_it(): void
+    public function test_a_challan_keeps_the_accepted_snapshot_and_over_delivery_is_warned_not_blocked(): void
     {
         [$sales, $manager, $customer] = $this->team();
         $quotation = $this->acceptedQuotation($sales, $manager, $customer, [
@@ -118,17 +118,30 @@ class DeliveryDocumentTest extends TestCase
         $this->actingAs($sales)->post(route('challans.issue', $second))->assertRedirect();
         $this->assertSame('DC-'.$year.'-0002', $second->fresh()?->number);
 
-        $this->actingAs($sales)->post('/challans', $this->challanPayload($quotation, '0.0001'))->assertSessionHasErrors('lines.0.quantity');
+        // The accepted quantity is now fully delivered, so the form warns
+        // that nothing remains, but a further delivery still saves.
+        $this->actingAs($sales)->get(route('challans.create', ['quotation' => $quotation->id]))->assertOk()
+            ->assertSee('data-remaining="0"', false)
+            ->assertSee('More than the remaining accepted quantity');
+        $this->actingAs($sales)->post('/challans', $this->challanPayload($quotation, '0.0001'))->assertRedirect();
+        $third = DeliveryChallan::query()->orderByDesc('id')->firstOrFail();
+        $this->assertSame('0.0001', $third->lines()->firstOrFail()->decimalAttribute('quantity'));
+        $this->actingAs($sales)->post(route('challans.issue', $third))->assertRedirect();
+        $this->assertSame(DocumentStatus::ISSUED, $third->fresh()?->status);
+        $this->assertSame('DC-'.$year.'-0003', $third->fresh()?->number);
+        $this->actingAs($sales)->get(route('challans.show', $third))->assertOk()
+            ->assertSee('delivers more than the accepted quantity');
+
         $this->actingAs($sales)->post('/challans', $this->challanPayload($quotation, '1.12345'))->assertSessionHasErrors('lines.0.quantity');
-        $this->assertSame(2, DeliveryChallan::query()->where('status', DocumentStatus::ISSUED)->count());
-        $this->assertSame(2, (int) DB::table('delivery_challan_number_sequences')->where('year', $year)->value('last_number'));
+        $this->assertSame(3, DeliveryChallan::query()->where('status', DocumentStatus::ISSUED)->count());
+        $this->assertSame(3, (int) DB::table('delivery_challan_number_sequences')->where('year', $year)->value('last_number'));
 
         $customer->refresh();
         $this->assertSame('Padma Engineering Ltd.', $first->fresh()?->party_legal_name);
         $this->assertSame('Renamed Customer Ltd.', $customer->legal_name);
     }
 
-    public function test_a_second_draft_can_be_saved_but_cannot_be_issued_above_the_accepted_quantity(): void
+    public function test_a_second_draft_can_be_issued_above_the_accepted_quantity_with_a_warning(): void
     {
         [$sales, $manager, $customer] = $this->team();
         $quotation = $this->acceptedQuotation($sales, $manager, $customer);
@@ -142,12 +155,14 @@ class DeliveryDocumentTest extends TestCase
         $this->actingAs($sales)->post(route('challans.issue', $challans[0]))->assertRedirect();
         $this->actingAs($sales)->from(route('challans.show', $challans[1]))
             ->post(route('challans.issue', $challans[1]))
-            ->assertSessionHasErrors('lines.0.quantity');
+            ->assertRedirect();
 
-        $this->assertSame(DocumentStatus::DRAFT, $challans[1]->fresh()?->status);
-        $this->assertNull($challans[1]->fresh()?->number);
+        $this->assertSame(DocumentStatus::ISSUED, $challans[1]->fresh()?->status);
         $year = now()->timezone('Asia/Dhaka')->format('Y');
-        $this->assertSame(1, (int) DB::table('delivery_challan_number_sequences')->where('year', $year)->value('last_number'));
+        $this->assertSame('DC-'.$year.'-0002', $challans[1]->fresh()?->number);
+        $this->assertSame(2, (int) DB::table('delivery_challan_number_sequences')->where('year', $year)->value('last_number'));
+        $this->actingAs($sales)->get(route('challans.show', $challans[1]))->assertOk()
+            ->assertSee('delivers more than the accepted quantity');
     }
 
     public function test_invoices_follow_issued_challan_lines_and_rounding_cannot_exceed_the_accepted_amount(): void

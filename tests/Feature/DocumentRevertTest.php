@@ -241,7 +241,13 @@ class DocumentRevertTest extends TestCase
             ->post(route('quotations.revert', $quotation), ['revert_reason' => 'Too early'])
             ->assertSessionHasErrors('quotation');
         $this->actingAs($super)->post(route('invoices.revert', $invoice), ['revert_reason' => 'Wrong amount'])->assertRedirect();
+        // A reverted invoice is only a draft: it still blocks the challan
+        // revert until it is deleted, so the cascade deletes it here.
+        $this->actingAs($super)->delete(route('invoices.destroy', $invoice))->assertRedirect();
         $this->actingAs($super)->post(route('challans.revert', $challan), ['revert_reason' => 'Wrong van'])->assertRedirect();
+        // Likewise the draft challan still blocks the quotation revert
+        // until it is deleted.
+        $this->actingAs($super)->delete(route('challans.destroy', $challan))->assertRedirect();
         $this->actingAs($super)->post(route('quotations.revert', $quotation), ['revert_reason' => 'Customer asked to reprice'])->assertRedirect();
         $this->assertSame(QuotationStatus::DRAFT, $quotation->fresh()?->status);
     }

@@ -153,6 +153,25 @@
                     <button type="submit" class="mt-3 rounded border border-line px-3 py-2 text-sm">Cancel quotation</button>
                 </form>
             @endif
+            @if ($canRevert)
+                <form method="POST" action="{{ route('quotations.revert', $quotation) }}" class="rounded border border-line bg-white p-4" onsubmit="return confirm('Revert this accepted quotation to draft?')">
+                    @csrf
+                    <h2 class="text-sm font-medium">Revert to draft</h2>
+                    <p class="mt-1 text-sm text-muted">Only a super administrator can revert an accepted quotation. The acceptance is removed and the same revision can be edited and sent again. Revert or delete any challan, invoice, or Mushak 6.3 for it first.</p>
+                    <label for="revert_reason" class="mt-3 block text-sm">Reason</label>
+                    <textarea id="revert_reason" name="revert_reason" required minlength="3" maxlength="1000" rows="2" class="mt-1 w-full rounded border border-line px-3 py-2 text-sm"></textarea>
+                    <button type="submit" class="mt-3 rounded border border-line px-3 py-2 text-sm">Revert quotation</button>
+                </form>
+            @endif
+            @if ($canDelete)
+                <form method="POST" action="{{ route('quotations.destroy', $quotation) }}" class="rounded border border-line bg-white p-4" onsubmit="return confirm('Delete this draft quotation? This cannot be undone.')">
+                    @csrf
+                    @method('DELETE')
+                    <h2 class="text-sm font-medium">Delete draft</h2>
+                    <p class="mt-1 text-sm text-muted">Only a super administrator can delete a draft quotation. The record, its revisions, lines, approvals, sends, share links, and responses are removed.</p>
+                    <button type="submit" class="mt-3 rounded border border-line px-3 py-2 text-sm">Delete quotation</button>
+                </form>
+            @endif
         </div>
     @endif
 

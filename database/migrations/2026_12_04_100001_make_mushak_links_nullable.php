@@ -14,27 +14,38 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('mushak_invoices', function (Blueprint $table): void {
-            $table->foreignId('commercial_invoice_id')->nullable()->change();
-        });
+        // The CI schema proof runs this migration in a fresh schema where the
+        // tax-module tables do not exist yet (they are imported later), so
+        // skip it when its tables are absent instead of failing.
+        if (Schema::hasTable('mushak_invoices')) {
+            Schema::table('mushak_invoices', function (Blueprint $table): void {
+                $table->foreignId('commercial_invoice_id')->nullable()->change();
+            });
+        }
 
-        Schema::table('mushak_invoice_lines', function (Blueprint $table): void {
-            $table->foreignId('commercial_invoice_line_id')->nullable()->change();
-            $table->foreignId('delivery_challan_line_id')->nullable()->change();
-            $table->foreignId('quotation_line_id')->nullable()->change();
-        });
+        if (Schema::hasTable('mushak_invoice_lines')) {
+            Schema::table('mushak_invoice_lines', function (Blueprint $table): void {
+                $table->foreignId('commercial_invoice_line_id')->nullable()->change();
+                $table->foreignId('delivery_challan_line_id')->nullable()->change();
+                $table->foreignId('quotation_line_id')->nullable()->change();
+            });
+        }
     }
 
     public function down(): void
     {
-        Schema::table('mushak_invoice_lines', function (Blueprint $table): void {
-            $table->foreignId('commercial_invoice_line_id')->nullable(false)->change();
-            $table->foreignId('delivery_challan_line_id')->nullable(false)->change();
-            $table->foreignId('quotation_line_id')->nullable(false)->change();
-        });
+        if (Schema::hasTable('mushak_invoice_lines')) {
+            Schema::table('mushak_invoice_lines', function (Blueprint $table): void {
+                $table->foreignId('commercial_invoice_line_id')->nullable(false)->change();
+                $table->foreignId('delivery_challan_line_id')->nullable(false)->change();
+                $table->foreignId('quotation_line_id')->nullable(false)->change();
+            });
+        }
 
-        Schema::table('mushak_invoices', function (Blueprint $table): void {
-            $table->foreignId('commercial_invoice_id')->nullable(false)->change();
-        });
+        if (Schema::hasTable('mushak_invoices')) {
+            Schema::table('mushak_invoices', function (Blueprint $table): void {
+                $table->foreignId('commercial_invoice_id')->nullable(false)->change();
+            });
+        }
     }
 };

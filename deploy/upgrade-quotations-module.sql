@@ -265,6 +265,10 @@ INSERT INTO `permissions` (`id`, `name`, `slug`, `permission_group`, `descriptio
 SELECT 87, 'Edit quotation number', 'quotations.edit_number', 'Quotations', 'Enter or change a quotation number manually. The automatic number is used when this is left blank. Any unique number is accepted.', NOW(), NOW() FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM (SELECT `id`, `slug` FROM `permissions`) AS `existing_permissions` WHERE `existing_permissions`.`id` = 87 OR `existing_permissions`.`slug` = 'quotations.edit_number');
 
+INSERT INTO `permissions` (`id`, `name`, `slug`, `permission_group`, `description`, `created_at`, `updated_at`)
+SELECT 88, 'Revert quotations', 'quotations.revert', 'Quotations', 'Revert an accepted quotation to draft. Super administrator only.', NOW(), NOW() FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM (SELECT `id`, `slug` FROM `permissions`) AS `existing_permissions` WHERE `existing_permissions`.`id` = 88 OR `existing_permissions`.`slug` = 'quotations.revert');
+
 INSERT INTO `permission_role` (`role_id`, `permission_id`)
 SELECT 1, 29 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM (SELECT `role_id`, `permission_id` FROM `permission_role`) AS `existing_grants` WHERE `existing_grants`.`role_id` = 1 AND `existing_grants`.`permission_id` = 29);
@@ -308,6 +312,10 @@ WHERE NOT EXISTS (SELECT 1 FROM (SELECT `role_id`, `permission_id` FROM `permiss
 INSERT INTO `permission_role` (`role_id`, `permission_id`)
 SELECT 1, 87 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM (SELECT `role_id`, `permission_id` FROM `permission_role`) AS `existing_grants` WHERE `existing_grants`.`role_id` = 1 AND `existing_grants`.`permission_id` = 87);
+
+INSERT INTO `permission_role` (`role_id`, `permission_id`)
+SELECT 1, 88 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM (SELECT `role_id`, `permission_id` FROM `permission_role`) AS `existing_grants` WHERE `existing_grants`.`role_id` = 1 AND `existing_grants`.`permission_id` = 88);
 
 INSERT INTO `permission_role` (`role_id`, `permission_id`)
 SELECT 2, 29 FROM DUAL

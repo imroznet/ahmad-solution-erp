@@ -466,7 +466,7 @@ final class MushakWriter
             ];
         }
 
-        $this->correctLineResiduals($computed, $submittedBaseTotal, $precision, $rounding);
+        $computed = $this->correctLineResiduals($computed, $submittedBaseTotal, $precision, $rounding);
 
         foreach ($computed as $item) {
             $line = $item['line'];
@@ -521,16 +521,17 @@ final class MushakWriter
      * so its base and VAT are not forced to a total.
      *
      * @param  array<int, array{line: MushakInvoiceLine, row: array<string, mixed>, result: VatLineResult, description: string, unit: ?string}>  $computed
+     * @return array<int, array{line: MushakInvoiceLine, row: array<string, mixed>, result: VatLineResult, description: string, unit: ?string}>
      */
-    private function correctLineResiduals(array &$computed, Decimal $submittedBaseTotal, int $precision, string $rounding): void
+    private function correctLineResiduals(array $computed, Decimal $submittedBaseTotal, int $precision, string $rounding): array
     {
         if ($computed === []) {
-            return;
+            return $computed;
         }
 
         foreach ($computed as $item) {
             if ($item['result']->driver !== 'forward') {
-                return;
+                return $computed;
             }
         }
 
@@ -569,12 +570,12 @@ final class MushakWriter
         $rate = $computed[0]['result']->rate;
 
         if ($rate === null) {
-            return;
+            return $computed;
         }
 
         foreach ($computed as $item) {
             if ($item['result']->rate === null || Decimal::of($item['result']->rate)->compare(Decimal::of($rate)) !== 0) {
-                return;
+                return $computed;
             }
         }
 
@@ -593,13 +594,13 @@ final class MushakWriter
         $vatResidual = $exactVat->minus($vatTotal);
 
         if ($vatResidual->isZero()) {
-            return;
+            return $computed;
         }
 
         $largest = $computed[$largestIndex]['result'];
 
         if ($largest->vat === null || $largest->final === null) {
-            return;
+            return $computed;
         }
 
         $computed[$largestIndex]['result'] = new VatLineResult(
@@ -614,6 +615,8 @@ final class MushakWriter
             roundingMethod: $largest->roundingMethod,
             driver: $largest->driver,
         );
+
+        return $computed;
     }
 
     private function withBase(VatLineResult $result, Decimal $base, int $precision, RoundingMode $mode): VatLineResult

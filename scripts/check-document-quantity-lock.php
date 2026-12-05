@@ -22,12 +22,18 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Proves two issue transactions cannot pass an accepted quantity or amount.
+ * Proves issue serialisation and unique sequential numbering under concurrency.
  *
  * The workers issue two drafts of the same quotation. Each draft may hold the
  * full remainder. The quotation row is locked before the quantity check, and
- * the number is allocated only after that check. The losing issue stays a
- * draft and does not consume a number.
+ * the number is allocated only after that check.
+ *
+ * Over-delivery is allowed for challans, so both concurrent challan issues
+ * succeed with distinct sequential numbers and the delivered quantity may
+ * exceed the accepted quantity. The invoice race still proves the quantity
+ * and amount caps: invoiced quantity and amount cannot pass the delivered
+ * quantity or the accepted total, so the losing invoice stays a draft and
+ * does not consume a number.
  *
  * Point DB_DATABASE at an empty asl_document_quantity_* database. This script
  * refuses asl_erp, staging, and production.
@@ -100,7 +106,7 @@ function quantityLockParent(): void
     $challanRace = quantityLockRace($directory, 'challan', [
         'a' => (int) $firstChallan->getKey(),
         'b' => (int) $secondChallan->getKey(),
-    ], (int) $sales->getKey());
+    ], (int) $sales->getKey(), 2);
     quantityLockAssertChallan($challanRace, (int) $challanLine->getKey(), $year);
 
     $invoiceQuotation = quantityLockAccept($sales, $manager, 'Invoice Customer Ltd.', 'invoice-quantity@example.com', '01711000032');
@@ -111,7 +117,7 @@ function quantityLockParent(): void
     $invoiceRace = quantityLockRace($directory, 'invoice', [
         'a' => (int) $firstInvoice->getKey(),
         'b' => (int) $secondInvoice->getKey(),
-    ], (int) $sales->getKey());
+    ], (int) $sales->getKey(), 1);
     quantityLockAssertInvoice($invoiceRace, (int) $invoiceLine->getKey(), (int) $invoiceQuotation->getKey(), $year);
     quantityLockClean($directory);
 }
@@ -201,26 +207,28 @@ function quantityLockInvoice(User $actor, Quotation $quotation, DeliveryChallan 
 }
 
 /**
- * @param  array{issued: string, draft: string, overlap: string}  $race
+ * @param  array{issued: list<string>, draft: string, overlap: string}  $race
  */
 function quantityLockAssertChallan(array $race, int $quotationLineId, int $year): void
 {
-    $expected = sprintf('DC-%d-0001', $year);
+    $expected = [sprintf('DC-%d-0001', $year), sprintf('DC-%d-0002', $year)];
+    $issued = $race['issued'];
+    sort($issued);
     $delivered = app(DocumentBalance::class)->deliveredQuantity($quotationLineId, null);
     $numbered = DeliveryChallan::query()->whereNotNull('number')->count();
     $drafts = DeliveryChallan::query()->whereNull('number')->where('status', 'draft')->count();
     $last = DB::table('delivery_challan_number_sequences')->where('year', $year)->value('last_number');
 
-    if ($race['issued'] !== $expected || $numbered !== 1 || $drafts !== 1 || (int) $last !== 1 || $delivered !== '2.0000') {
-        fwrite(STDERR, "Challan cap failed. Issued [{$race['issued']}], draft [{$race['draft']}], delivered [{$delivered}], numbered {$numbered}, drafts {$drafts}, last_number {$last}.\n");
+    if ($issued !== $expected || $numbered !== 2 || $drafts !== 0 || (int) $last !== 2 || $delivered !== '4.0000') {
+        fwrite(STDERR, "Challan race failed. Issued [".implode(', ', $race['issued'])."], draft [{$race['draft']}], delivered [{$delivered}], numbered {$numbered}, drafts {$drafts}, last_number {$last}.\n");
         exit(1);
     }
 
-    fwrite(STDOUT, "Challan race: one issue returned {$race['issued']}. The other stayed draft with no number ({$race['draft']}). {$race['overlap']} Delivered quantity {$delivered} of accepted 2.0000. Sequence last_number {$last}. The failed issue consumed no number.\n");
+    fwrite(STDOUT, "Challan race: both issues succeeded with distinct numbers ".implode(' and ', $race['issued']).". {$race['overlap']} Delivered quantity {$delivered} of accepted 2.0000 (over-delivery allowed). Sequence last_number {$last}.\n");
 }
 
 /**
- * @param  array{issued: string, draft: string, overlap: string}  $race
+ * @param  array{issued: list<string>, draft: string, overlap: string}  $race
  */
 function quantityLockAssertInvoice(array $race, int $quotationLineId, int $quotationId, int $year): void
 {
@@ -234,7 +242,7 @@ function quantityLockAssertInvoice(array $race, int $quotationLineId, int $quota
     $last = DB::table('commercial_invoice_number_sequences')->where('year', $year)->value('last_number');
     $storedTotal = DB::table('commercial_invoices')->where('number', $expected)->value('total');
 
-    if ($race['issued'] !== $expected
+    if ($race['issued'][0] !== $expected
         || $numbered !== 1
         || $drafts !== 1
         || (int) $last !== 1
@@ -242,18 +250,18 @@ function quantityLockAssertInvoice(array $race, int $quotationLineId, int $quota
         || $amount !== '20.00'
         || $total !== '20.00'
         || (string) $storedTotal !== '20.00') {
-        fwrite(STDERR, "Invoice cap failed. Issued [{$race['issued']}], draft [{$race['draft']}], quantity [{$quantity}], amount [{$amount}], total [{$total}], stored [{$storedTotal}], numbered {$numbered}, drafts {$drafts}, last_number {$last}.\n");
+        fwrite(STDERR, "Invoice cap failed. Issued [{$race['issued'][0]}], draft [{$race['draft']}], quantity [{$quantity}], amount [{$amount}], total [{$total}], stored [{$storedTotal}], numbered {$numbered}, drafts {$drafts}, last_number {$last}.\n");
         exit(1);
     }
 
-    fwrite(STDOUT, "Invoice race: one issue returned {$race['issued']} for {$storedTotal}. The other stayed draft with no number ({$race['draft']}). {$race['overlap']} Invoiced quantity {$quantity} of delivered 2.0000. Invoiced amount {$amount} of accepted 20.00. Issued invoice total {$total}. Sequence last_number {$last}. The failed issue consumed no number.\n");
+    fwrite(STDOUT, "Invoice race: one issue returned {$race['issued'][0]} for {$storedTotal}. The other stayed draft with no number ({$race['draft']}). {$race['overlap']} Invoiced quantity {$quantity} of delivered 2.0000. Invoiced amount {$amount} of accepted 20.00. Issued invoice total {$total}. Sequence last_number {$last}. The failed issue consumed no number.\n");
 }
 
 /**
  * @param  array<string, int>  $documents
- * @return array{issued: string, draft: string, overlap: string}
+ * @return array{issued: list<string>, draft: string, overlap: string}
  */
-function quantityLockRace(string $directory, string $series, array $documents, int $userId): array
+function quantityLockRace(string $directory, string $series, array $documents, int $userId, int $expectedIssued): array
 {
     $go = $directory.'/go-'.$series;
     $workers = [];
@@ -320,7 +328,7 @@ function quantityLockRace(string $directory, string $series, array $documents, i
         $workers[$index]['code'] = proc_close($worker['process']);
     }
 
-    $issued = '';
+    $issued = [];
     $draft = '';
     $starts = [];
     $ends = [];
@@ -343,14 +351,16 @@ function quantityLockRace(string $directory, string $series, array $documents, i
         }
 
         if (str_starts_with($result, 'issued|')) {
-            $issued = substr($result, strlen('issued|'));
+            $issued[] = substr($result, strlen('issued|'));
         } elseif (str_starts_with($result, 'draft|')) {
             $draft = substr($result, strlen('draft|'));
         }
     }
 
-    if ($issued === '' || $draft === '' || ! ($starts[0] < $ends[1] && $starts[1] < $ends[0])) {
-        fwrite(STDERR, "The two {$series} issues did not overlap with exactly one success. Issued [{$issued}], draft [{$draft}].\n");
+    $overlap = $starts[0] < $ends[1] && $starts[1] < $ends[0];
+
+    if (count($issued) !== $expectedIssued || ($expectedIssued === 1 && $draft === '') || ! $overlap) {
+        fwrite(STDERR, "The two {$series} issues did not overlap with exactly {$expectedIssued} success(es). Issued [".implode(', ', $issued)."], draft [{$draft}].\n");
         exit(1);
     }
 

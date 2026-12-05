@@ -516,7 +516,9 @@ final class MushakWriter
      * largest line, so the stored base total is the submitted total
      * and the stored VAT total is the rate applied to that base total.
      * A line that carries a drift is marked residual_applied. When
-     * nothing drifted this is a no-op. Only forward-calculated lines
+     * nothing drifted this is a no-op. A correction is skipped when
+     * it would drive the largest line negative: a few poisha of drift
+     * is better than a negative amount. Only forward-calculated lines
      * are corrected: a reversed line keeps the final the user entered,
      * so its base and VAT are not forced to a total.
      *
@@ -560,9 +562,15 @@ final class MushakWriter
         $roundedResidual = $baseResidual->toScale($precision, RoundingMode::HalfUp);
 
         if (! $baseResidual->isZero() && $roundedResidual->compare($baseResidual) === 0) {
-            $corrected = $this->withBase($computed[$largestIndex]['result'], $largestBase->plus($baseResidual), $precision, $mode);
-            $computed[$largestIndex]['result'] = $corrected;
-            $largestBase = Decimal::of($corrected->base);
+            $correctedBase = $largestBase->plus($baseResidual);
+
+            // Never let the correction drive the largest line negative:
+            // a few poisha of drift is better than a negative amount.
+            if (! $correctedBase->isNegative()) {
+                $corrected = $this->withBase($computed[$largestIndex]['result'], $correctedBase, $precision, $mode);
+                $computed[$largestIndex]['result'] = $corrected;
+                $largestBase = Decimal::of($corrected->base);
+            }
         }
 
         // The VAT total: only when every line carries the same rate, so
@@ -603,14 +611,22 @@ final class MushakWriter
             return $computed;
         }
 
+        $correctedVat = Decimal::of($largest->vat)->plus($vatResidual);
+        $correctedFinal = Decimal::of($largest->final)->plus($vatResidual);
+
+        // Never let the correction drive the largest line negative.
+        if ($correctedVat->isNegative() || $correctedFinal->isNegative()) {
+            return $computed;
+        }
+
         $computed[$largestIndex]['result'] = new VatLineResult(
             base: $largest->base,
             rate: $largest->rate,
-            vat: (string) Decimal::of($largest->vat)->plus($vatResidual),
+            vat: (string) $correctedVat,
             forwardVat: $largest->forwardVat,
             residualApplied: true,
             adjustment: $largest->adjustment,
-            final: (string) Decimal::of($largest->final)->plus($vatResidual),
+            final: (string) $correctedFinal,
             precision: $largest->precision,
             roundingMethod: $largest->roundingMethod,
             driver: $largest->driver,

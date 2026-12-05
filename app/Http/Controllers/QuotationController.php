@@ -7,6 +7,7 @@ use App\Http\Controllers\Concerns\AttemptsQuotation;
 use App\Http\Requests\SaveQuotationRequest;
 use App\Models\Party;
 use App\Models\Quotation;
+use App\Models\QuotationApproval;
 use App\Models\QuotationRevision;
 use App\Quotations\QuotationAuthorizer;
 use App\Quotations\QuotationCalculator;
@@ -167,6 +168,14 @@ class QuotationController extends Controller
 
         $user = $this->quotationActor();
 
+        $revertReason = null;
+        $revertApproval = $revision->approvals->where('action', 'reverted')->sortByDesc('id')->first();
+
+        if ($revertApproval instanceof QuotationApproval) {
+            $remarks = $revertApproval->getAttribute('remarks');
+            $revertReason = is_string($remarks) && $remarks !== '' ? $remarks : null;
+        }
+
         return view('quotations.show', [
             'quotation' => $quotation,
             'revision' => $revision,
@@ -184,6 +193,9 @@ class QuotationController extends Controller
             'canRespond' => $this->authorizer->canRespond($user, $quotation),
             'canShare' => $this->authorizer->canShare($user, $quotation),
             'canRevokeShare' => $this->authorizer->canRevokeShare($user, $quotation),
+            'canRevert' => $this->authorizer->canRevert($user, $quotation),
+            'canDelete' => $this->authorizer->canDelete($user, $quotation),
+            'revertReason' => $revertReason,
             'canCreateChallan' => app(DocumentAuthorizer::class)->canCreateChallan($user, $quotation),
             'canCreateInvoice' => app(DocumentAuthorizer::class)->canCreateInvoice($user, $quotation),
             'shareDays' => (int) config('asl.quotations.share_default_days', 14),

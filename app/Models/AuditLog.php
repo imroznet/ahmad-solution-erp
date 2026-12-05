@@ -87,6 +87,13 @@ class AuditLog extends Model
             'party_address_closed' => 'Party address closed',
             'party_archived' => 'Party archived',
             'party_reactivated' => 'Party reactivated',
+            'quotation_acceptance_reverted' => 'Quotation acceptance reverted',
+            'quotation_deleted' => 'Quotation deleted',
+            'delivery_challan_reverted' => 'Delivery challan reverted',
+            'delivery_challan_deleted' => 'Delivery challan deleted',
+            'commercial_invoice_reverted' => 'Commercial invoice reverted',
+            'commercial_invoice_deleted' => 'Commercial invoice deleted',
+            'mushak_archived' => 'Mushak 6.3 archived',
             default => str_replace('_', ' ', (string) $this->event),
         };
     }

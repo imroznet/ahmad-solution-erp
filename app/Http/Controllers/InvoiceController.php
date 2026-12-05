@@ -6,13 +6,16 @@ use App\Documents\DocumentAuthorizer;
 use App\Documents\DocumentBalance;
 use App\Documents\DocumentListing;
 use App\Documents\DocumentPdfRenderer;
+use App\Documents\DocumentRevert;
 use App\Documents\DocumentStatus;
 use App\Documents\InvoiceWorkflow;
 use App\Documents\InvoiceWriter;
 use App\Http\Controllers\Concerns\AttemptsDocument;
+use App\Http\Requests\RevertDocumentRequest;
 use App\Http\Requests\SaveInvoiceRequest;
 use App\Http\Requests\VoidDocumentRequest;
 use App\Models\CommercialInvoice;
+use App\Models\CommercialInvoiceEvent;
 use App\Models\DeliveryChallanLine;
 use App\Models\Quotation;
 use App\Models\QuotationRevision;
@@ -82,12 +85,23 @@ class InvoiceController extends Controller
         $invoice->load(['lines.challanLine.challan', 'events.actor', 'quotation', 'revision', 'createdBy', 'issuedBy', 'voidedBy']);
         $user = $this->documentActor();
 
+        $revertReason = null;
+        $revertEvent = $invoice->events->where('event', 'reverted')->sortByDesc('id')->first();
+
+        if ($revertEvent instanceof CommercialInvoiceEvent) {
+            $remarks = $revertEvent->getAttribute('remarks');
+            $revertReason = is_string($remarks) && $remarks !== '' ? $remarks : null;
+        }
+
         return view('invoices.show', [
             'invoice' => $invoice,
             'canUpdate' => $this->authorizer->canUpdateInvoice($user, $invoice),
             'canIssue' => $this->authorizer->canIssueInvoice($user, $invoice),
             'canVoid' => $this->authorizer->canVoidInvoice($user, $invoice),
+            'canRevert' => $this->authorizer->canRevertInvoice($user, $invoice),
+            'canDelete' => $this->authorizer->canDeleteInvoice($user, $invoice),
             'canPdf' => $this->authorizer->canDownloadInvoice($user, $invoice),
+            'revertReason' => $revertReason,
         ]);
     }
 
@@ -125,6 +139,26 @@ class InvoiceController extends Controller
         $this->attemptDocument(fn () => $workflow->void($invoice, $this->documentActor(), (string) $request->validated('void_reason')));
 
         return redirect()->route('invoices.show', $invoice)->with('status', 'Commercial invoice voided. The challan was not voided.');
+    }
+
+    public function revert(RevertDocumentRequest $request, CommercialInvoice $invoice, DocumentRevert $revert): RedirectResponse
+    {
+        $invoice = $this->visibleInvoice($invoice, $this->authorizer);
+        $actor = $this->documentActor();
+        abort_unless($actor->isSuperAdministrator(), 403);
+        $this->attemptDocument(fn () => $revert->revertInvoice($invoice, $actor, (string) $request->validated('revert_reason')));
+
+        return redirect()->route('invoices.show', $invoice)->with('status', 'Commercial invoice reverted to draft. The number was kept and the posted journal was reversed.');
+    }
+
+    public function destroy(CommercialInvoice $invoice, DocumentRevert $revert): RedirectResponse
+    {
+        $invoice = $this->visibleInvoice($invoice, $this->authorizer);
+        $actor = $this->documentActor();
+        abort_unless($actor->isSuperAdministrator(), 403);
+        $this->attemptDocument(fn () => $revert->deleteInvoice($invoice, $actor));
+
+        return redirect()->route('invoices.index')->with('status', 'Commercial invoice deleted.');
     }
 
     public function pdf(CommercialInvoice $invoice, DocumentPdfRenderer $renderer, AuditLogger $audit): Response

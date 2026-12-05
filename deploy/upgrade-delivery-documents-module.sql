@@ -302,6 +302,10 @@ SELECT 44, 'Void delivery challans', 'challans.void', 'Challans', 'Void a delive
 WHERE NOT EXISTS (SELECT 1 FROM (SELECT `id`, `slug` FROM `permissions`) AS `existing_permissions` WHERE `existing_permissions`.`id` = 44 OR `existing_permissions`.`slug` = 'challans.void');
 
 INSERT INTO `permissions` (`id`, `name`, `slug`, `permission_group`, `description`, `created_at`, `updated_at`)
+SELECT 89, 'Revert delivery challans', 'challans.revert', 'Challans', 'Revert an issued delivery challan to draft. Super administrator only.', NOW(), NOW() FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM (SELECT `id`, `slug` FROM `permissions`) AS `existing_permissions` WHERE `existing_permissions`.`id` = 89 OR `existing_permissions`.`slug` = 'challans.revert');
+
+INSERT INTO `permissions` (`id`, `name`, `slug`, `permission_group`, `description`, `created_at`, `updated_at`)
 SELECT 45, 'Download challan PDFs', 'challans.pdf', 'Challans', 'Download a delivery challan PDF. The file is not stored under public/.', NOW(), NOW() FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM (SELECT `id`, `slug` FROM `permissions`) AS `existing_permissions` WHERE `existing_permissions`.`id` = 45 OR `existing_permissions`.`slug` = 'challans.pdf');
 
@@ -324,6 +328,10 @@ WHERE NOT EXISTS (SELECT 1 FROM (SELECT `id`, `slug` FROM `permissions`) AS `exi
 INSERT INTO `permissions` (`id`, `name`, `slug`, `permission_group`, `description`, `created_at`, `updated_at`)
 SELECT 50, 'Void commercial invoices', 'invoices.void', 'Invoices', 'Void a commercial invoice. The record is kept. This does not void the challan.', NOW(), NOW() FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM (SELECT `id`, `slug` FROM `permissions`) AS `existing_permissions` WHERE `existing_permissions`.`id` = 50 OR `existing_permissions`.`slug` = 'invoices.void');
+
+INSERT INTO `permissions` (`id`, `name`, `slug`, `permission_group`, `description`, `created_at`, `updated_at`)
+SELECT 90, 'Revert commercial invoices', 'invoices.revert', 'Invoices', 'Revert an issued commercial invoice to draft. Super administrator only.', NOW(), NOW() FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM (SELECT `id`, `slug` FROM `permissions`) AS `existing_permissions` WHERE `existing_permissions`.`id` = 90 OR `existing_permissions`.`slug` = 'invoices.revert');
 
 INSERT INTO `permissions` (`id`, `name`, `slug`, `permission_group`, `description`, `created_at`, `updated_at`)
 SELECT 51, 'Download invoice PDFs', 'invoices.pdf', 'Invoices', 'Download a commercial invoice PDF. The file is not stored under public/.', NOW(), NOW() FROM DUAL
@@ -358,6 +366,10 @@ SELECT 1, 44 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM (SELECT `role_id`, `permission_id` FROM `permission_role`) AS `existing_grants` WHERE `existing_grants`.`role_id` = 1 AND `existing_grants`.`permission_id` = 44);
 
 INSERT INTO `permission_role` (`role_id`, `permission_id`)
+SELECT 1, 89 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM (SELECT `role_id`, `permission_id` FROM `permission_role`) AS `existing_grants` WHERE `existing_grants`.`role_id` = 1 AND `existing_grants`.`permission_id` = 89);
+
+INSERT INTO `permission_role` (`role_id`, `permission_id`)
 SELECT 1, 45 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM (SELECT `role_id`, `permission_id` FROM `permission_role`) AS `existing_grants` WHERE `existing_grants`.`role_id` = 1 AND `existing_grants`.`permission_id` = 45);
 
@@ -380,6 +392,10 @@ WHERE NOT EXISTS (SELECT 1 FROM (SELECT `role_id`, `permission_id` FROM `permiss
 INSERT INTO `permission_role` (`role_id`, `permission_id`)
 SELECT 1, 50 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM (SELECT `role_id`, `permission_id` FROM `permission_role`) AS `existing_grants` WHERE `existing_grants`.`role_id` = 1 AND `existing_grants`.`permission_id` = 50);
+
+INSERT INTO `permission_role` (`role_id`, `permission_id`)
+SELECT 1, 90 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM (SELECT `role_id`, `permission_id` FROM `permission_role`) AS `existing_grants` WHERE `existing_grants`.`role_id` = 1 AND `existing_grants`.`permission_id` = 90);
 
 INSERT INTO `permission_role` (`role_id`, `permission_id`)
 SELECT 1, 51 FROM DUAL

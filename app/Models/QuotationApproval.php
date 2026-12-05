@@ -50,6 +50,7 @@ class QuotationApproval extends Model
             'submitted' => 'Submitted for approval',
             'approved' => 'Approved',
             'returned' => 'Returned to draft',
+            'reverted' => 'Reverted to draft',
             default => 'Recorded',
         };
     }

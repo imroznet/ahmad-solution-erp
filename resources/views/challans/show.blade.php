@@ -26,6 +26,10 @@
 
     <p class="mt-4 rounded border border-line bg-white px-3 py-2 text-sm">Generating a PDF does not record dispatch or receipt. This challan is not a commercial invoice or a tax invoice.</p>
 
+    @if ($hasOverDelivery)
+        <p class="mt-4 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">This challan delivers more than the accepted quantity on at least one line. The quantities were saved as entered.</p>
+    @endif
+
     <dl class="mt-4 grid gap-4 rounded border border-line bg-white p-4 text-sm sm:grid-cols-2">
         <div><dt class="text-muted">Challan date</dt><dd>{{ $challan->challan_date?->format('d M Y') }}</dd></div>
         <div><dt class="text-muted">Delivery location</dt><dd>{{ $challan->delivery_location ?: '—' }}</dd></div>
@@ -81,6 +85,12 @@
             <p class="mt-1 whitespace-pre-wrap">{{ $challan->void_reason }}</p>
         </section>
     @endif
+    @if ($revertReason)
+        <section class="mt-4 rounded border border-line bg-white p-4 text-sm">
+            <h2 class="font-medium">Revert reason</h2>
+            <p class="mt-1 whitespace-pre-wrap">{{ $revertReason }}</p>
+        </section>
+    @endif
 
     <div class="mt-6 grid gap-4 lg:grid-cols-2">
         @if ($canIssue)
@@ -123,6 +133,25 @@
                 <label for="void_reason" class="mt-3 block text-sm">Reason</label>
                 <textarea id="void_reason" name="void_reason" rows="2" required class="mt-1 w-full rounded border border-line px-3 py-2 text-sm"></textarea>
                 <button type="submit" class="mt-3 rounded border border-line px-3 py-2 text-sm">Void challan</button>
+            </form>
+        @endif
+        @if ($canRevert)
+            <form method="POST" action="{{ route('challans.revert', $challan) }}" class="rounded border border-line bg-white p-4" onsubmit="return confirm('Revert this issued challan to draft?')">
+                @csrf
+                <h2 class="text-sm font-medium">Revert to draft</h2>
+                <p class="mt-1 text-sm text-muted">Only a super administrator can revert an issued challan. The number is kept. Revert or void any commercial invoice that uses it first.</p>
+                <label for="revert_reason" class="mt-3 block text-sm">Reason</label>
+                <textarea id="revert_reason" name="revert_reason" rows="2" required minlength="3" maxlength="1000" class="mt-1 w-full rounded border border-line px-3 py-2 text-sm"></textarea>
+                <button type="submit" class="mt-3 rounded border border-line px-3 py-2 text-sm">Revert challan</button>
+            </form>
+        @endif
+        @if ($canDelete)
+            <form method="POST" action="{{ route('challans.destroy', $challan) }}" class="rounded border border-line bg-white p-4" onsubmit="return confirm('Delete this draft challan? This cannot be undone.')">
+                @csrf
+                @method('DELETE')
+                <h2 class="text-sm font-medium">Delete draft</h2>
+                <p class="mt-1 text-sm text-muted">Only a super administrator can delete a draft challan. The record, its lines, and its events are removed.</p>
+                <button type="submit" class="mt-3 rounded border border-line px-3 py-2 text-sm">Delete challan</button>
             </form>
         @endif
     </div>

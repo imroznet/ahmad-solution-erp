@@ -488,6 +488,12 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/quotations/{quotation}/respond', [QuotationWorkflowController::class, 'respond'])
         ->middleware('permission:quotations.respond')
         ->name('quotations.respond');
+    Route::post('/quotations/{quotation}/revert', [QuotationWorkflowController::class, 'revert'])
+        ->middleware('permission:quotations.revert')
+        ->name('quotations.revert');
+    Route::delete('/quotations/{quotation}', [QuotationWorkflowController::class, 'destroy'])
+        ->middleware('permission:quotations.revert')
+        ->name('quotations.destroy');
     Route::post('/quotations/{quotation}/shares', [QuotationShareController::class, 'store'])
         ->middleware('permission:quotations.share')
         ->name('quotations.shares.store');
@@ -525,6 +531,12 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/challans/{challan}/void', [ChallanController::class, 'void'])
         ->middleware('permission:challans.void')
         ->name('challans.void');
+    Route::post('/challans/{challan}/revert', [ChallanController::class, 'revert'])
+        ->middleware('permission:challans.revert')
+        ->name('challans.revert');
+    Route::delete('/challans/{challan}', [ChallanController::class, 'destroy'])
+        ->middleware('permission:challans.revert')
+        ->name('challans.destroy');
     Route::get('/challans/{challan}/pdf/{downloadName?}', [ChallanController::class, 'pdf'])
         ->middleware('permission:challans.pdf')
         ->where('downloadName', '[^/]+')
@@ -554,6 +566,12 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/invoices/{invoice}/void', [InvoiceController::class, 'void'])
         ->middleware('permission:invoices.void')
         ->name('invoices.void');
+    Route::post('/invoices/{invoice}/revert', [InvoiceController::class, 'revert'])
+        ->middleware('permission:invoices.revert')
+        ->name('invoices.revert');
+    Route::delete('/invoices/{invoice}', [InvoiceController::class, 'destroy'])
+        ->middleware('permission:invoices.revert')
+        ->name('invoices.destroy');
     Route::get('/invoices/{invoice}/pdf/{downloadName?}', [InvoiceController::class, 'pdf'])
         ->middleware('permission:invoices.pdf')
         ->where('downloadName', '[^/]+')
@@ -614,6 +632,9 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/tax/mushak/{mushak}/void', [MushakInvoiceController::class, 'void'])
         ->middleware('permission:mushak.void')
         ->name('mushak.void');
+    Route::post('/tax/mushak/{mushak}/revert', [MushakInvoiceController::class, 'revert'])
+        ->middleware('permission:mushak.revert')
+        ->name('mushak.revert');
     Route::get('/tax/mushak/{mushak}/pdf/{downloadName?}', [MushakInvoiceController::class, 'pdf'])
         ->middleware('permission:mushak.pdf')
         ->where('downloadName', '[^/]+')

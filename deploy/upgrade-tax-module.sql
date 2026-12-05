@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS `mushak_invoice_number_sequences` (
 CREATE TABLE IF NOT EXISTS `mushak_invoices` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `number` varchar(32) DEFAULT NULL,
-  `commercial_invoice_id` bigint unsigned NOT NULL,
+  `commercial_invoice_id` bigint unsigned DEFAULT NULL,
   `quotation_id` bigint unsigned NOT NULL,
   `status` varchar(20) NOT NULL,
   `buyer_source` varchar(20) NOT NULL,
@@ -125,9 +125,9 @@ CREATE TABLE IF NOT EXISTS `mushak_invoices` (
 CREATE TABLE IF NOT EXISTS `mushak_invoice_lines` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `mushak_invoice_id` bigint unsigned NOT NULL,
-  `commercial_invoice_line_id` bigint unsigned NOT NULL,
-  `quotation_line_id` bigint unsigned NOT NULL,
-  `delivery_challan_line_id` bigint unsigned NOT NULL,
+  `commercial_invoice_line_id` bigint unsigned DEFAULT NULL,
+  `quotation_line_id` bigint unsigned DEFAULT NULL,
+  `delivery_challan_line_id` bigint unsigned DEFAULT NULL,
   `position` smallint unsigned NOT NULL,
   `description` text NOT NULL,
   `source_description` text NOT NULL,
@@ -257,6 +257,63 @@ CREATE TABLE IF NOT EXISTS `ait_records` (
   CONSTRAINT `ait_records_created_by_foreign` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Make the Mushak 6.3 links nullable so an archived Mushak can be unlinked from its invoice.
+SET @mushak_invoice_link := (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'mushak_invoices'
+    AND COLUMN_NAME = 'commercial_invoice_id'
+    AND IS_NULLABLE = 'NO'
+);
+SET @sql := IF(@mushak_invoice_link > 0,
+  'ALTER TABLE `mushak_invoices` MODIFY COLUMN `commercial_invoice_id` bigint unsigned DEFAULT NULL',
+  'SELECT 1');
+PREPARE mushak_invoice_link FROM @sql;
+EXECUTE mushak_invoice_link;
+DEALLOCATE PREPARE mushak_invoice_link;
+
+SET @mushak_line_invoice_link := (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'mushak_invoice_lines'
+    AND COLUMN_NAME = 'commercial_invoice_line_id'
+    AND IS_NULLABLE = 'NO'
+);
+SET @sql := IF(@mushak_line_invoice_link > 0,
+  'ALTER TABLE `mushak_invoice_lines` MODIFY COLUMN `commercial_invoice_line_id` bigint unsigned DEFAULT NULL',
+  'SELECT 1');
+PREPARE mushak_line_invoice_link FROM @sql;
+EXECUTE mushak_line_invoice_link;
+DEALLOCATE PREPARE mushak_line_invoice_link;
+
+SET @mushak_line_quotation_link := (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'mushak_invoice_lines'
+    AND COLUMN_NAME = 'quotation_line_id'
+    AND IS_NULLABLE = 'NO'
+);
+SET @sql := IF(@mushak_line_quotation_link > 0,
+  'ALTER TABLE `mushak_invoice_lines` MODIFY COLUMN `quotation_line_id` bigint unsigned DEFAULT NULL',
+  'SELECT 1');
+PREPARE mushak_line_quotation_link FROM @sql;
+EXECUTE mushak_line_quotation_link;
+DEALLOCATE PREPARE mushak_line_quotation_link;
+
+SET @mushak_line_challan_link := (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE()
+    AND TABLE_NAME = 'mushak_invoice_lines'
+    AND COLUMN_NAME = 'delivery_challan_line_id'
+    AND IS_NULLABLE = 'NO'
+);
+SET @sql := IF(@mushak_line_challan_link > 0,
+  'ALTER TABLE `mushak_invoice_lines` MODIFY COLUMN `delivery_challan_line_id` bigint unsigned DEFAULT NULL',
+  'SELECT 1');
+PREPARE mushak_line_challan_link FROM @sql;
+EXECUTE mushak_line_challan_link;
+DEALLOCATE PREPARE mushak_line_challan_link;
+
 INSERT INTO `permissions` (`id`, `name`, `slug`, `permission_group`, `description`, `created_at`, `updated_at`)
 SELECT 52, 'View tax rules', 'tax_rules.view', 'Tax rules', 'View the effective-dated tax rule register. A rule does not set a Mushak percentage.', NOW(), NOW() FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM (SELECT `id`, `slug` FROM `permissions`) AS `existing_permissions` WHERE `existing_permissions`.`id` = 52 OR `existing_permissions`.`slug` = 'tax_rules.view');
@@ -296,6 +353,10 @@ WHERE NOT EXISTS (SELECT 1 FROM (SELECT `id`, `slug` FROM `permissions`) AS `exi
 INSERT INTO `permissions` (`id`, `name`, `slug`, `permission_group`, `description`, `created_at`, `updated_at`)
 SELECT 61, 'Void Mushak 6.3', 'mushak.void', 'Mushak', 'Void an issued Mushak 6.3. The record is kept and the commercial invoice is not changed.', NOW(), NOW() FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM (SELECT `id`, `slug` FROM `permissions`) AS `existing_permissions` WHERE `existing_permissions`.`id` = 61 OR `existing_permissions`.`slug` = 'mushak.void');
+
+INSERT INTO `permissions` (`id`, `name`, `slug`, `permission_group`, `description`, `created_at`, `updated_at`)
+SELECT 91, 'Revert Mushak 6.3', 'mushak.revert', 'Mushak', 'Revert an issued Mushak 6.3 to archived. Super administrator only.', NOW(), NOW() FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM (SELECT `id`, `slug` FROM `permissions`) AS `existing_permissions` WHERE `existing_permissions`.`id` = 91 OR `existing_permissions`.`slug` = 'mushak.revert');
 
 INSERT INTO `permissions` (`id`, `name`, `slug`, `permission_group`, `description`, `created_at`, `updated_at`)
 SELECT 62, 'Download Mushak 6.3 PDFs', 'mushak.pdf', 'Mushak', 'Download a Mushak 6.3 PDF. The file is not stored under public/.', NOW(), NOW() FROM DUAL
@@ -372,6 +433,10 @@ WHERE NOT EXISTS (SELECT 1 FROM (SELECT `role_id`, `permission_id` FROM `permiss
 INSERT INTO `permission_role` (`role_id`, `permission_id`)
 SELECT 1, 61 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM (SELECT `role_id`, `permission_id` FROM `permission_role`) AS `existing_grants` WHERE `existing_grants`.`role_id` = 1 AND `existing_grants`.`permission_id` = 61);
+
+INSERT INTO `permission_role` (`role_id`, `permission_id`)
+SELECT 1, 91 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM (SELECT `role_id`, `permission_id` FROM `permission_role`) AS `existing_grants` WHERE `existing_grants`.`role_id` = 1 AND `existing_grants`.`permission_id` = 91);
 
 INSERT INTO `permission_role` (`role_id`, `permission_id`)
 SELECT 1, 62 FROM DUAL
@@ -640,3 +705,7 @@ WHERE NOT EXISTS (SELECT 1 FROM (SELECT `migration` FROM `migrations`) AS `exist
 INSERT INTO `migrations` (`migration`, `batch`)
 SELECT '2026_11_08_100002_grant_tax_module_access', COALESCE((SELECT MAX(`batch`) FROM (SELECT `batch` FROM `migrations`) AS `migration_batch`), 0) + 1 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM (SELECT `migration` FROM `migrations`) AS `existing_migrations` WHERE `existing_migrations`.`migration` = '2026_11_08_100002_grant_tax_module_access');
+
+INSERT INTO `migrations` (`migration`, `batch`)
+SELECT '2026_12_04_100001_make_mushak_links_nullable', COALESCE((SELECT MAX(`batch`) FROM (SELECT `batch` FROM `migrations`) AS `migration_batch`), 0) + 1 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM (SELECT `migration` FROM `migrations`) AS `existing_migrations` WHERE `existing_migrations`.`migration` = '2026_12_04_100001_make_mushak_links_nullable');

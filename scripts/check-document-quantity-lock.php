@@ -220,11 +220,11 @@ function quantityLockAssertChallan(array $race, int $quotationLineId, int $year)
     $last = DB::table('delivery_challan_number_sequences')->where('year', $year)->value('last_number');
 
     if ($issued !== $expected || $numbered !== 2 || $drafts !== 0 || (int) $last !== 2 || $delivered !== '4.0000') {
-        fwrite(STDERR, "Challan race failed. Issued [".implode(', ', $race['issued'])."], draft [{$race['draft']}], delivered [{$delivered}], numbered {$numbered}, drafts {$drafts}, last_number {$last}.\n");
+        fwrite(STDERR, 'Challan race failed. Issued ['.implode(', ', $race['issued'])."], draft [{$race['draft']}], delivered [{$delivered}], numbered {$numbered}, drafts {$drafts}, last_number {$last}.\n");
         exit(1);
     }
 
-    fwrite(STDOUT, "Challan race: both issues succeeded with distinct numbers ".implode(' and ', $race['issued']).". {$race['overlap']} Delivered quantity {$delivered} of accepted 2.0000 (over-delivery allowed). Sequence last_number {$last}.\n");
+    fwrite(STDOUT, 'Challan race: both issues succeeded with distinct numbers '.implode(' and ', $race['issued']).". {$race['overlap']} Delivered quantity {$delivered} of accepted 2.0000 (over-delivery allowed). Sequence last_number {$last}.\n");
 }
 
 /**

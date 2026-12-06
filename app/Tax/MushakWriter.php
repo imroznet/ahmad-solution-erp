@@ -305,10 +305,13 @@ final class MushakWriter
      * When the quotation behind the invoice was priced with the NICCA
      * gross-up (VAT inclusive), the Mushak starts from the grossed-up
      * base, not the line sum, so its VAT matches the quotation VAT.
-     * The whole gross-up difference goes on the largest line, the way
-     * it was done by hand for Mushak /2: every line stays a whole
-     * amount, so the per-line VATs sum to the quotation VAT exactly.
-     * Returns line id => grossed base (4dp) for the largest line only;
+     * The gross-up difference is spread proportionally across every
+     * line (each line total times the grossed-up base over the line
+     * sum), so every line carries its share instead of the largest
+     * line carrying the whole difference. Each spread base is rounded
+     * to 4 decimal places; the tiny rounding residual goes on the
+     * largest line so the spread base matches the grossed-up base
+     * exactly. Returns line id => grossed base (4dp) for every line;
      * empty when there is no gross-up to apply.
      *
      * @return array<int, string>
@@ -356,9 +359,36 @@ final class MushakWriter
             return [];
         }
 
-        $grossedLargest = $largestTotal->plus($difference);
+        if ($baseTotal->isZero()) {
+            return [];
+        }
 
-        return [$largest->id => (string) $grossedLargest->toScale(4, RoundingMode::HalfUp)];
+        $grossed = [];
+        $spreadTotal = Decimal::zero();
+
+        foreach ($lines as $line) {
+            $value = Decimal::of($line->decimalAttribute('line_total'))
+                ->multipliedBy($grossedBase)
+                ->dividedBy($baseTotal, 4, RoundingMode::HalfUp);
+            $grossed[$line->id] = $value;
+            $spreadTotal = $spreadTotal->plus($value);
+        }
+
+        // The 4dp roundings leave a tiny residual; put it on the
+        // largest line so the spread base matches the grossed-up base.
+        $residual = Decimal::of($grossedBase)->minus($spreadTotal);
+
+        if (! $residual->isZero()) {
+            $grossed[$largest->id] = $grossed[$largest->id]->plus($residual);
+        }
+
+        $result = [];
+
+        foreach ($grossed as $id => $value) {
+            $result[$id] = (string) $value->toScale(4, RoundingMode::HalfUp);
+        }
+
+        return $result;
     }
 
     /**
@@ -386,6 +416,12 @@ final class MushakWriter
             }
         }
 
+        // Compute every line first, so the residual corrections below can
+        // see all of them. Nothing is saved until every line validates.
+        /** @var array<int, array{line: MushakInvoiceLine, row: array<string, mixed>, result: VatLineResult, description: string, unit: ?string}> $computed */
+        $computed = [];
+        $submittedBaseTotal = Decimal::zero();
+
         foreach ($mushak->lines as $line) {
             $row = $byId[(int) $line->id] ?? null;
 
@@ -395,17 +431,18 @@ final class MushakWriter
 
             $description = $this->optionalText($row['description'] ?? null) ?? $line->stringAttribute('source_description');
 
+            $unit = null;
+
             if (array_key_exists('unit', $row)) {
                 $unit = UnitLabel::fromSubmitted($row['unit']);
 
                 if ($unit === null) {
                     throw new TaxRuleException('unit', 'Enter a unit of 40 characters or fewer.');
                 }
-
-                $line->unit = $unit;
             }
+            $baseInput = $this->inputString($row['base_amount'] ?? null, 'base_amount');
             $result = $this->calculator->calculate(
-                base: $this->inputString($row['base_amount'] ?? null, 'base_amount'),
+                base: $baseInput,
                 rate: $this->nullableString($row['vat_rate'] ?? null),
                 adjustment: $this->inputString($row['adjustment_amount'] ?? '0', 'adjustment_amount'),
                 final: $this->nullableString($row['final_amount'] ?? null),
@@ -418,11 +455,33 @@ final class MushakWriter
                 throw new TaxRuleException('adjustment_reason', 'Enter a reason for a rounding adjustment that is not zero.');
             }
 
+            $submittedBaseTotal = $submittedBaseTotal->plus(Decimal::of($baseInput));
+
+            $computed[] = [
+                'line' => $line,
+                'row' => $row,
+                'result' => $result,
+                'description' => $description,
+                'unit' => $unit,
+            ];
+        }
+
+        $computed = $this->correctLineResiduals($computed, $submittedBaseTotal, $precision, $rounding);
+
+        foreach ($computed as $item) {
+            $line = $item['line'];
+            $row = $item['row'];
+            $result = $item['result'];
+
             $previousRate = $line->getAttribute('vat_rate_percent');
             $rateChanged = $this->rateChanged($previousRate, $result->rate);
             $adjustmentChanged = ! $this->sameAmount($line->decimalAttribute('adjustment_amount'), $result->adjustment);
 
-            $line->description = $description;
+            $line->description = $item['description'];
+
+            if ($item['unit'] !== null) {
+                $line->unit = $item['unit'];
+            }
             $line->setAttribute('base_amount', $result->base);
             $line->setAttribute('vat_rate_percent', $result->rate);
             $line->setAttribute('vat_amount', $result->vat);
@@ -446,6 +505,169 @@ final class MushakWriter
 
             $line->save();
         }
+    }
+
+    /**
+     * Keep the saved totals exact after the per-line rounding.
+     *
+     * Rounding every submitted base to the selected precision can move
+     * the base total by a few poisha, and rounding every line VAT can
+     * move the VAT total by a few poisha. Both drifts go on the
+     * largest line, so the stored base total is the submitted total
+     * and the stored VAT total is the rate applied to that base total.
+     * A line that carries a drift is marked residual_applied. When
+     * nothing drifted this is a no-op. A correction is skipped when
+     * it would drive the largest line negative: a few poisha of drift
+     * is better than a negative amount. Only forward-calculated lines
+     * are corrected: a reversed line keeps the final the user entered,
+     * so its base and VAT are not forced to a total.
+     *
+     * @param  array<int, array{line: MushakInvoiceLine, row: array<string, mixed>, result: VatLineResult, description: string, unit: ?string}>  $computed
+     * @return array<int, array{line: MushakInvoiceLine, row: array<string, mixed>, result: VatLineResult, description: string, unit: ?string}>
+     */
+    private function correctLineResiduals(array $computed, Decimal $submittedBaseTotal, int $precision, string $rounding): array
+    {
+        if ($computed === []) {
+            return $computed;
+        }
+
+        foreach ($computed as $item) {
+            if ($item['result']->driver !== 'forward') {
+                return $computed;
+            }
+        }
+
+        $mode = VatRounding::mode($rounding);
+        $largestIndex = 0;
+        $largestBase = Decimal::of($computed[0]['result']->base);
+        $storedBaseTotal = Decimal::zero();
+
+        foreach ($computed as $index => $item) {
+            $base = Decimal::of($item['result']->base);
+            $storedBaseTotal = $storedBaseTotal->plus($base);
+
+            if ($base->compare($largestBase) > 0) {
+                $largestIndex = $index;
+                $largestBase = $base;
+            }
+        }
+
+        // The base total: the submitted bases were each rounded to the
+        // selected precision, which can move the total by a few poisha.
+        // Only correct it when the drift itself fits the precision, so
+        // the corrected base and the totals stay at that precision.
+        // (A grossed-up Mushak always fits: its submitted bases sum to
+        // the grossed-up base, a whole number of poisha.)
+        $baseResidual = $submittedBaseTotal->minus($storedBaseTotal);
+        $roundedResidual = $baseResidual->toScale($precision, RoundingMode::HalfUp);
+
+        if (! $baseResidual->isZero() && $roundedResidual->compare($baseResidual) === 0) {
+            $correctedBase = $largestBase->plus($baseResidual);
+
+            // Never let the correction drive the largest line negative:
+            // a few poisha of drift is better than a negative amount.
+            if (! $correctedBase->isNegative()) {
+                $corrected = $this->withBase($computed[$largestIndex]['result'], $correctedBase, $precision, $mode);
+                $computed[$largestIndex]['result'] = $corrected;
+                $largestBase = Decimal::of($corrected->base);
+            }
+        }
+
+        // The VAT total: only when every line carries the same rate, so
+        // one exact VAT exists to match.
+        $rate = $computed[0]['result']->rate;
+
+        if ($rate === null) {
+            return $computed;
+        }
+
+        foreach ($computed as $item) {
+            if ($item['result']->rate === null || Decimal::of($item['result']->rate)->compare(Decimal::of($rate)) !== 0) {
+                return $computed;
+            }
+        }
+
+        $baseTotal = Decimal::zero();
+        $vatTotal = Decimal::zero();
+
+        foreach ($computed as $item) {
+            $baseTotal = $baseTotal->plus(Decimal::of($item['result']->base));
+
+            if ($item['result']->vat !== null) {
+                $vatTotal = $vatTotal->plus(Decimal::of($item['result']->vat));
+            }
+        }
+
+        $exactVat = Decimal::of($rate)->multipliedBy($baseTotal)->dividedBy(100, $precision, $mode);
+        $vatResidual = $exactVat->minus($vatTotal);
+
+        if ($vatResidual->isZero()) {
+            return $computed;
+        }
+
+        $largest = $computed[$largestIndex]['result'];
+
+        if ($largest->vat === null || $largest->final === null) {
+            return $computed;
+        }
+
+        $correctedVat = Decimal::of($largest->vat)->plus($vatResidual);
+        $correctedFinal = Decimal::of($largest->final)->plus($vatResidual);
+
+        // Never let the correction drive the largest line negative.
+        if ($correctedVat->isNegative() || $correctedFinal->isNegative()) {
+            return $computed;
+        }
+
+        $computed[$largestIndex]['result'] = new VatLineResult(
+            base: $largest->base,
+            rate: $largest->rate,
+            vat: (string) $correctedVat,
+            forwardVat: $largest->forwardVat,
+            residualApplied: true,
+            adjustment: $largest->adjustment,
+            final: (string) $correctedFinal,
+            precision: $largest->precision,
+            roundingMethod: $largest->roundingMethod,
+            driver: $largest->driver,
+        );
+
+        return $computed;
+    }
+
+    private function withBase(VatLineResult $result, Decimal $base, int $precision, RoundingMode $mode): VatLineResult
+    {
+        if ($result->rate === null) {
+            return new VatLineResult(
+                base: (string) $base,
+                rate: null,
+                vat: null,
+                forwardVat: null,
+                residualApplied: true,
+                adjustment: $result->adjustment,
+                final: null,
+                precision: $result->precision,
+                roundingMethod: $result->roundingMethod,
+                driver: $result->driver,
+            );
+        }
+
+        $rate = Decimal::of($result->rate);
+        $vat = $base->multipliedBy($rate)->dividedBy(100, $precision, $mode);
+        $final = $base->plus($vat)->plus(Decimal::of($result->adjustment));
+
+        return new VatLineResult(
+            base: (string) $base,
+            rate: $result->rate,
+            vat: (string) $vat,
+            forwardVat: (string) $vat,
+            residualApplied: true,
+            adjustment: $result->adjustment,
+            final: (string) $final,
+            precision: $result->precision,
+            roundingMethod: $result->roundingMethod,
+            driver: $result->driver,
+        );
     }
 
     private function applyTotals(MushakInvoice $mushak): void

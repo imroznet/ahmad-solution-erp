@@ -717,7 +717,7 @@ class TaxModuleTest extends TestCase
         $this->assertSame('52.65', $revision->fresh()?->tax_amount);
     }
 
-    public function test_a_grossed_up_quotation_puts_the_whole_gross_up_on_the_largest_mushak_line(): void
+    public function test_a_grossed_up_quotation_spreads_the_gross_up_proportionally_across_the_mushak_lines(): void
     {
         [$sales, $manager, $accountant] = $this->team();
         $customer = $this->party();
@@ -780,9 +780,9 @@ class TaxModuleTest extends TestCase
         $invoice->loadMissing('lines');
         $this->assertCount(2, $invoice->lines);
 
-        // The whole 58.00 gross-up sits on the largest line (1000 -> 1058);
-        // the small line stays 100.00, so every line is whole taka and the
-        // per-line VATs sum to the quotation VAT exactly.
+        // The 58.00 gross-up is spread proportionally: the small line
+        // carries 100 x 1158 / 1100 = 105.2727 and the large line
+        // 1000 x 1158 / 1100 = 1052.7273, so the spread base is 1158.00.
         $this->actingAs($accountant)->post('/tax/mushak', ['commercial_invoice_id' => $invoice->id])->assertRedirect();
         $mushak = MushakInvoice::query()->where('commercial_invoice_id', $invoice->id)->firstOrFail();
         $mushak->loadMissing('lines');
@@ -791,8 +791,8 @@ class TaxModuleTest extends TestCase
         $large = $mushak->lines->firstWhere('description', 'Large part');
         $this->assertNotNull($small);
         $this->assertNotNull($large);
-        $this->assertSame(0, Decimal::of($small->decimalAttribute('base_amount'))->compare(Decimal::of('100.00')));
-        $this->assertSame(0, Decimal::of($large->decimalAttribute('base_amount'))->compare(Decimal::of('1058.00')));
+        $this->assertSame(0, Decimal::of($small->decimalAttribute('base_amount'))->compare(Decimal::of('105.2727')));
+        $this->assertSame(0, Decimal::of($large->decimalAttribute('base_amount'))->compare(Decimal::of('1052.7273')));
         $totalBase = Decimal::zero();
         foreach ($mushak->lines as $line) {
             $totalBase = $totalBase->plus(Decimal::of($line->decimalAttribute('base_amount')));
@@ -801,7 +801,7 @@ class TaxModuleTest extends TestCase
 
         // Submit both lines at the quotation VAT rate; the VAT must match.
         $payload = $this->mushakPayload($mushak, (int) $small->id, [
-            'base_amount' => '100.00',
+            'base_amount' => '105.2727',
             'vat_rate' => '10',
             'adjustment_amount' => '0',
         ]);
@@ -809,7 +809,7 @@ class TaxModuleTest extends TestCase
         $payload['lines'][] = [
             'id' => $large->id,
             'description' => 'Large part',
-            'base_amount' => '1058.00',
+            'base_amount' => '1052.7273',
             'vat_rate' => '10',
             'adjustment_amount' => '0',
             'adjustment_reason' => '',
@@ -819,10 +819,329 @@ class TaxModuleTest extends TestCase
         ];
         $this->actingAs($accountant)->put(route('mushak.update', $mushak), $payload)->assertRedirect();
         $mushak->refresh();
+        $this->assertSame(0, Decimal::of($mushak->decimalAttribute('subtotal_base'))->compare(Decimal::of('1158.00')));
+        $this->assertSame(0, Decimal::of($mushak->decimalAttribute('subtotal_base'))->compare(Decimal::of($revision->grossed_base)));
         $this->assertSame(0, Decimal::of($mushak->decimalAttribute('total_vat'))->compare(Decimal::of('115.80')));
         $this->assertSame(0, Decimal::of($mushak->decimalAttribute('total_vat'))->compare(Decimal::of($revision->vat_amount)));
         $this->assertSame(0, Decimal::of($mushak->decimalAttribute('total_final'))->compare(Decimal::of('1273.80')));
         $this->assertSame(0, Decimal::of($mushak->decimalAttribute('total_final'))->compare(Decimal::of($revision->total)));
+    }
+
+    public function test_a_proportional_gross_up_keeps_the_mushak_totals_exact_to_the_poisha(): void
+    {
+        [$sales, $manager, $accountant] = $this->team();
+        $customer = $this->party();
+        $this->company('123456789-0001');
+
+        // The NICCA invoice CI-2026-0005 lines: base 175,674.00,
+        // grossed-up base 184,920.00, VAT 18,492.00, tax 9,246.00,
+        // total 203,412.00. The naive proportional VATs sum to
+        // 18,492.01, one poisha over the quotation VAT.
+        $lines = [
+            ['Vacuum Cleaner – Wet & Dry 30 L - Total', '1', '15200.00'],
+            ['Grinding 4’’- 900W – 12000 RPM with Disk box - Total', '1', '3550.00'],
+            ['Bolt Cutter 18’’ - Total', '1', '1300.00'],
+            ['Drainage / Mat Pump 2HP 2 Inch Delivery - ACI', '1', '17500.00'],
+            ['Oil Can Pumper - Harden', '1', '320.00'],
+            ['Grease Gun - Welloo', '1', '1320.00'],
+            ['Gear Oil - W80-148', '2', '1400.00'],
+            ['Grease', '1', '500.00'],
+            ['Multi Plug (3pin 5bit 5 meter)- Click', '2', '1250.00'],
+            ['Jute – Cotton Fabric', '10', '40.00'],
+            ['Racket Belt - 3T 10 Meter', '1', '2350.00'],
+            ['Hose Pipe', '30', '75.00'],
+            ['Chemical Spill Kit - 25 Liter', '2', '7500.00'],
+            ['WD-40® MULTI-USE PRODUCT - 277 ml', '3', '730.00'],
+            ['Large Shovel', '1', '500.00'],
+            ['Pipe Range – 12’’ - Tolsen', '1', '800.00'],
+            ['Big Size Dustbin - 240 Liter - RFL', '4', '8000.00'],
+            ['PVC Pallet 1100*1100 mm', '10', '1050.00'],
+            ['Heavy Duty - Safety Belt', '2', '3000.00'],
+            ['Heavy Duty - Safety Helmet', '9', '1100.00'],
+            ['Heavy Duty - Safety Shoes', '3', '2800.00'],
+            ['Chemical Resistant Gloves', '4', '180.00'],
+            ['Chemical Safety Goggles', '4', '270.00'],
+            ['Chemical Resistant Apron', '4', '900.00'],
+            ['Respiratory Protection Mask', '4', '300.00'],
+            ['First Aid Box with Necessary 15 Types of Items', '2', '3200.00'],
+            ['Plastic Drum', '8', '1300.00'],
+            ['Solo Microwave Oven | SMW20MDSOLP | 20 L', '1', '12494.00'],
+            ['Delivery Charge & Service Charge', '1', '4500.00'],
+        ];
+        $quotation = $this->acceptedQuotation($sales, $manager, $customer, [
+            'tax_treatment' => 'included',
+            'vat_rate_percent' => '10',
+            'tax_rate_percent' => '5',
+            'lines' => array_map(fn ($line): array => [
+                'description' => $line[0],
+                'unit' => 'pcs',
+                'quantity' => $line[1],
+                'unit_price' => $line[2],
+            ], $lines),
+        ]);
+        $revision = $quotation->currentRevision;
+        $this->assertInstanceOf(QuotationRevision::class, $revision);
+        $this->assertSame('175674.00', $revision->subtotal);
+        $this->assertSame('184920.00', $revision->grossed_base);
+        $this->assertSame('18492.00', $revision->vat_amount);
+        $this->assertSame('9246.00', $revision->tax_amount);
+        $this->assertSame('203412.00', $revision->total);
+
+        // Challan and invoice carrying all 29 lines.
+        $quotation->loadMissing('currentRevision.lines');
+        $quotationLines = $quotation->currentRevision?->lines ?? collect();
+        $this->assertCount(29, $quotationLines);
+        $this->actingAs($sales)->post('/challans', [
+            'quotation_id' => $quotation->id,
+            'challan_date' => '2026-11-06',
+            'internal_notes' => 'SECRET-NOTE',
+            'lines' => $quotationLines->map(fn ($line): array => [
+                'quotation_line_id' => $line->id,
+                'quantity' => $line->decimalAttribute('quantity'),
+            ])->all(),
+        ])->assertRedirect();
+        $challan = DeliveryChallan::query()->firstOrFail();
+        $this->actingAs($sales)->post(route('challans.issue', $challan))->assertRedirect();
+        $challan->loadMissing('lines');
+        $this->assertCount(29, $challan->lines);
+        $this->actingAs($sales)->post('/invoices', [
+            'quotation_id' => $quotation->id,
+            'invoice_date' => '2026-11-06',
+            'internal_notes' => 'SECRET-NOTE',
+            'lines' => $challan->lines->map(fn ($line): array => [
+                'delivery_challan_line_id' => $line->id,
+                'quantity' => $line->decimalAttribute('quantity'),
+            ])->all(),
+        ])->assertRedirect();
+        $invoice = CommercialInvoice::query()->firstOrFail();
+        $this->actingAs($sales)->post(route('invoices.issue', $invoice))->assertRedirect();
+        $invoice->loadMissing('lines');
+        $this->assertCount(29, $invoice->lines);
+
+        // The gross-up is spread proportionally: the Dustbin line is
+        // 32000 x 184920 / 175674 = 33684.2105, not 41246.00, and the
+        // oven line is 12494 x 184920 / 175674 = 13151.5789.
+        $this->actingAs($accountant)->post('/tax/mushak', ['commercial_invoice_id' => $invoice->id])->assertRedirect();
+        $mushak = MushakInvoice::query()->where('commercial_invoice_id', $invoice->id)->firstOrFail();
+        $mushak->loadMissing('lines');
+        $this->assertCount(29, $mushak->lines);
+        $dustbin = $mushak->lines->firstWhere('description', 'Big Size Dustbin - 240 Liter - RFL');
+        $oven = $mushak->lines->firstWhere('description', 'Solo Microwave Oven | SMW20MDSOLP | 20 L');
+        $this->assertNotNull($dustbin);
+        $this->assertNotNull($oven);
+        $this->assertSame(0, Decimal::of($dustbin->decimalAttribute('base_amount'))->compare(Decimal::of('33684.2105')));
+        $this->assertSame(0, Decimal::of($oven->decimalAttribute('base_amount'))->compare(Decimal::of('13151.5789')));
+        $totalBase = Decimal::zero();
+        foreach ($mushak->lines as $line) {
+            $totalBase = $totalBase->plus(Decimal::of($line->decimalAttribute('base_amount')));
+        }
+        $this->assertSame(0, $totalBase->compare(Decimal::of('184920.00')));
+
+        // Submit all 29 lines at the quotation VAT rate. The rounded
+        // line VATs sum to 18,492.01, so the save must correct the
+        // largest line by one poisha for the totals to match.
+        $first = $mushak->lines->firstOrFail();
+        $payload = $this->mushakPayload($mushak, (int) $first->id, [
+            'base_amount' => $first->decimalAttribute('base_amount'),
+            'vat_rate' => '10',
+            'adjustment_amount' => '0',
+        ]);
+        $payload['lines'][0]['description'] = $first->stringAttribute('description');
+        foreach ($mushak->lines->skip(1) as $line) {
+            $payload['lines'][] = [
+                'id' => $line->id,
+                'description' => $line->stringAttribute('description'),
+                'base_amount' => $line->decimalAttribute('base_amount'),
+                'vat_rate' => '10',
+                'adjustment_amount' => '0',
+                'adjustment_reason' => '',
+                'supplementary_duty_amount' => '',
+                'final_amount' => '',
+                'driver' => 'forward',
+            ];
+        }
+        $this->actingAs($accountant)->put(route('mushak.update', $mushak), $payload)->assertRedirect();
+        $mushak->refresh();
+        $this->assertSame(0, Decimal::of($mushak->decimalAttribute('subtotal_base'))->compare(Decimal::of('184920.00')));
+        $this->assertSame(0, Decimal::of($mushak->decimalAttribute('subtotal_base'))->compare(Decimal::of($revision->grossed_base)));
+        $this->assertSame(0, Decimal::of($mushak->decimalAttribute('total_vat'))->compare(Decimal::of('18492.00')));
+        $this->assertSame(0, Decimal::of($mushak->decimalAttribute('total_vat'))->compare(Decimal::of($revision->vat_amount)));
+        $this->assertSame(0, Decimal::of($mushak->decimalAttribute('total_final'))->compare(Decimal::of('203412.00')));
+        $this->assertSame(0, Decimal::of($mushak->decimalAttribute('total_final'))->compare(Decimal::of($revision->total)));
+
+        // The largest line carries both residuals: its base was raised
+        // by 0.02 (the 2dp rounding drift) and its VAT lowered by 0.01.
+        $mushak->load('lines');
+        $dustbin = $mushak->lines->firstWhere('description', 'Big Size Dustbin - 240 Liter - RFL');
+        $this->assertNotNull($dustbin);
+        $this->assertTrue((bool) $dustbin->getAttribute('residual_applied'));
+        $this->assertSame(0, Decimal::of($dustbin->decimalAttribute('base_amount'))->compare(Decimal::of('33684.23')));
+        $this->assertSame(0, Decimal::of($dustbin->decimalAttribute('vat_amount'))->compare(Decimal::of('3368.41')));
+    }
+
+    public function test_a_base_residual_that_would_make_a_line_negative_is_skipped(): void
+    {
+        [$sales, $manager, $accountant] = $this->team();
+        $customer = $this->party();
+        $this->company('123456789-0001');
+        $mushak = $this->mushakFromTinyLines($sales, $manager, $accountant, $customer, [
+            ['Tiny part A', '1', '0.01'],
+            ['Tiny part B', '1', '0.01'],
+            ['Tiny part C', '1', '0.01'],
+            ['Tiny part D', '1', '0.01'],
+            ['Tiny part E', '1', '0.01'],
+            ['Tiny part F', '1', '0.01'],
+        ]);
+        $mushak->loadMissing('lines');
+        $this->assertCount(6, $mushak->lines);
+
+        // Five submitted bases of 0.015 round half-up to 0.02 and one
+        // of 0.005 rounds to 0.01, so the stored total (0.11) sits
+        // 0.03 above the submitted total (0.08) and the base drift is
+        // -0.03, a whole number of poisha. Putting it on the largest
+        // line (0.02) would make that line -0.01, so the correction
+        // must be skipped and no amount may go negative. The rate is
+        // zero so the VAT correction stays out of the way.
+        $submittedBases = ['0.015', '0.015', '0.015', '0.015', '0.015', '0.005'];
+        $payload = $this->mushakPayload($mushak, (int) $mushak->lines->firstOrFail()->id, [
+            'base_amount' => $submittedBases[0],
+            'vat_rate' => '0',
+            'adjustment_amount' => '0',
+        ]);
+        $payload['lines'] = [];
+        foreach ($mushak->lines->values() as $position => $line) {
+            $payload['lines'][] = [
+                'id' => $line->id,
+                'description' => $line->stringAttribute('description'),
+                'base_amount' => $submittedBases[$position],
+                'vat_rate' => '0',
+                'adjustment_amount' => '0',
+                'adjustment_reason' => '',
+                'supplementary_duty_amount' => '',
+                'final_amount' => '',
+                'driver' => 'forward',
+            ];
+        }
+        $this->actingAs($accountant)->put(route('mushak.update', $mushak), $payload)->assertRedirect();
+        $mushak->refresh();
+        $mushak->load('lines');
+        $expectedBases = ['0.02', '0.02', '0.02', '0.02', '0.02', '0.01'];
+        foreach ($mushak->lines->values() as $position => $line) {
+            $this->assertSame(0, Decimal::of($line->decimalAttribute('base_amount'))->compare(Decimal::of($expectedBases[$position])));
+            $this->assertFalse((bool) $line->getAttribute('residual_applied'));
+            $this->assertFalse(Decimal::of($line->decimalAttribute('base_amount'))->isNegative());
+            $this->assertFalse(Decimal::of($line->decimalAttribute('vat_amount'))->isNegative());
+            $this->assertFalse(Decimal::of($line->decimalAttribute('final_amount'))->isNegative());
+        }
+        // The drift is left uncorrected: the stored base total is the
+        // rounded 0.11, not the submitted 0.08.
+        $this->assertSame(0, Decimal::of($mushak->decimalAttribute('subtotal_base'))->compare(Decimal::of('0.11')));
+    }
+
+    public function test_a_vat_residual_that_would_make_a_line_negative_is_skipped(): void
+    {
+        [$sales, $manager, $accountant] = $this->team();
+        $customer = $this->party();
+        $this->company('123456789-0001');
+        $mushak = $this->mushakFromTinyLines($sales, $manager, $accountant, $customer, [
+            ['Tiny part A', '1', '0.05'],
+            ['Tiny part B', '1', '0.05'],
+            ['Tiny part C', '1', '0.05'],
+            ['Tiny part D', '1', '0.05'],
+        ]);
+        $mushak->loadMissing('lines');
+        $this->assertCount(4, $mushak->lines);
+
+        // Each base 0.05 is already at 2dp, so there is no base drift.
+        // Each line VAT rounds 0.005 half-up to 0.01, so the VAT total
+        // (0.04) sits 0.02 above the exact VAT (0.02) and the VAT drift
+        // is -0.02. Putting it on the largest line (VAT 0.01) would
+        // make that VAT -0.01, so the correction must be skipped.
+        $first = $mushak->lines->firstOrFail();
+        $payload = $this->mushakPayload($mushak, (int) $first->id, [
+            'base_amount' => '0.05',
+            'vat_rate' => '10',
+            'adjustment_amount' => '0',
+        ]);
+        $payload['lines'][0]['description'] = $first->stringAttribute('description');
+        foreach ($mushak->lines->skip(1) as $line) {
+            $payload['lines'][] = [
+                'id' => $line->id,
+                'description' => $line->stringAttribute('description'),
+                'base_amount' => '0.05',
+                'vat_rate' => '10',
+                'adjustment_amount' => '0',
+                'adjustment_reason' => '',
+                'supplementary_duty_amount' => '',
+                'final_amount' => '',
+                'driver' => 'forward',
+            ];
+        }
+        $this->actingAs($accountant)->put(route('mushak.update', $mushak), $payload)->assertRedirect();
+        $mushak->refresh();
+        $mushak->load('lines');
+        foreach ($mushak->lines as $line) {
+            $this->assertSame(0, Decimal::of($line->decimalAttribute('vat_amount'))->compare(Decimal::of('0.01')));
+            $this->assertFalse((bool) $line->getAttribute('residual_applied'));
+            $this->assertFalse(Decimal::of($line->decimalAttribute('base_amount'))->isNegative());
+            $this->assertFalse(Decimal::of($line->decimalAttribute('vat_amount'))->isNegative());
+            $this->assertFalse(Decimal::of($line->decimalAttribute('final_amount'))->isNegative());
+        }
+        // The drift is left uncorrected: the stored VAT total is the
+        // rounded 0.04, not the exact 0.02.
+        $this->assertSame(0, Decimal::of($mushak->decimalAttribute('total_vat'))->compare(Decimal::of('0.04')));
+    }
+
+    /**
+     * A draft Mushak 6.3 built from the given tiny lines, with no
+     * gross-up: the quotation carries no VAT rate, so the Mushak
+     * starts from the plain invoice totals and the update payload
+     * sets the bases and rates under test.
+     *
+     * @param  array<int, array{0: string, 1: string, 2: string}>  $lines
+     */
+    private function mushakFromTinyLines(User $sales, User $manager, User $accountant, Party $customer, array $lines): MushakInvoice
+    {
+        $quotation = $this->acceptedQuotation($sales, $manager, $customer, [
+            'lines' => array_map(fn ($line): array => [
+                'description' => $line[0],
+                'unit' => 'pcs',
+                'quantity' => $line[1],
+                'unit_price' => $line[2],
+            ], $lines),
+        ]);
+        $quotation->loadMissing('currentRevision.lines');
+        $quotationLines = $quotation->currentRevision?->lines ?? collect();
+        $this->assertCount(count($lines), $quotationLines);
+        $this->actingAs($sales)->post('/challans', [
+            'quotation_id' => $quotation->id,
+            'challan_date' => '2026-11-06',
+            'internal_notes' => 'SECRET-NOTE',
+            'lines' => $quotationLines->map(fn ($line): array => [
+                'quotation_line_id' => $line->id,
+                'quantity' => $line->decimalAttribute('quantity'),
+            ])->all(),
+        ])->assertRedirect();
+        $challan = DeliveryChallan::query()->firstOrFail();
+        $this->actingAs($sales)->post(route('challans.issue', $challan))->assertRedirect();
+        $challan->loadMissing('lines');
+        $this->assertCount(count($lines), $challan->lines);
+        $this->actingAs($sales)->post('/invoices', [
+            'quotation_id' => $quotation->id,
+            'invoice_date' => '2026-11-06',
+            'internal_notes' => 'SECRET-NOTE',
+            'lines' => $challan->lines->map(fn ($line): array => [
+                'delivery_challan_line_id' => $line->id,
+                'quantity' => $line->decimalAttribute('quantity'),
+            ])->all(),
+        ])->assertRedirect();
+        $invoice = CommercialInvoice::query()->firstOrFail();
+        $this->actingAs($sales)->post(route('invoices.issue', $invoice))->assertRedirect();
+        $invoice->loadMissing('lines');
+        $this->assertCount(count($lines), $invoice->lines);
+        $this->actingAs($accountant)->post('/tax/mushak', ['commercial_invoice_id' => $invoice->id])->assertRedirect();
+
+        return MushakInvoice::query()->where('commercial_invoice_id', $invoice->id)->firstOrFail();
     }
 
     public function test_a_manual_quotation_number_is_shown_on_the_linked_invoice(): void

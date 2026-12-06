@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Models\Concerns\ReadsStoredValues;
+use App\Support\Decimal;
+use Brick\Math\RoundingMode;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -76,6 +78,29 @@ class MushakInvoiceLine extends Model
             'calculation_snapshot' => 'array',
             'rate_entered_at' => 'datetime',
         ];
+    }
+
+    /**
+     * The unit value shown on the Mushak 6.3 PDF: the grossed-up base
+     * divided by the quantity, so unit × qty equals the total value.
+     * source_unit_price is the audit snapshot of the source document's
+     * unit price and is not used here; the gross-up changes the base,
+     * never the snapshot. Returns null when the quantity is zero or
+     * missing, so the PDF leaves the cell blank instead of dividing
+     * by zero. A multi-quantity line may differ from the base by a
+     * poisha when multiplied back, because the unit value is shown
+     * to poisha (2dp, half-up), as the PDF shows every amount.
+     */
+    public function grossedUnitValue(): ?string
+    {
+        $quantity = $this->decimalAttribute('quantity');
+
+        if (Decimal::of($quantity)->isZero()) {
+            return null;
+        }
+
+        return (string) Decimal::of($this->decimalAttribute('base_amount'))
+            ->dividedBy($quantity, 2, RoundingMode::HalfUp);
     }
 
     /**

@@ -127,7 +127,7 @@
                     <td>{{ $line->description }}</td>
                     <td>{{ $line->unit }}</td>
                     <td>{{ $line->quantity }}</td>
-                    <td>{{ $line->source_unit_price }}</td>
+                    <td>{{ $line->grossedUnitValue() ?? '' }}</td>
                     <td>{{ is_string($base) ? \App\Tax\VatPresentation::poisha($base) : '' }}</td>
                     <td>{{ is_string($sd) && $sd !== '' ? \App\Tax\VatPresentation::poisha($sd) : '' }}</td>
                     <td>{{ $line->vat_rate_percent === null ? '' : \App\Tax\VatPresentation::rate($line->vat_rate_percent).'%' }}</td>

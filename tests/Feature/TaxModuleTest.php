@@ -11,6 +11,7 @@ use App\Models\CompanyProfile;
 use App\Models\DeliveryChallan;
 use App\Models\FinancialYear;
 use App\Models\MushakInvoice;
+use App\Models\MushakInvoiceLine;
 use App\Models\Party;
 use App\Models\Permission;
 use App\Models\Quotation;
@@ -825,6 +826,107 @@ class TaxModuleTest extends TestCase
         $this->assertSame(0, Decimal::of($mushak->decimalAttribute('total_vat'))->compare(Decimal::of($revision->vat_amount)));
         $this->assertSame(0, Decimal::of($mushak->decimalAttribute('total_final'))->compare(Decimal::of('1273.80')));
         $this->assertSame(0, Decimal::of($mushak->decimalAttribute('total_final'))->compare(Decimal::of($revision->total)));
+    }
+
+    public function test_a_mushak_unit_value_is_the_grossed_up_base_divided_by_quantity(): void
+    {
+        [$sales, $manager, $accountant] = $this->team();
+        $customer = $this->party();
+        $this->company('123456789-0001');
+        $quotation = $this->acceptedQuotation($sales, $manager, $customer, [
+            'tax_treatment' => 'included',
+            'vat_rate_percent' => '10',
+            'tax_rate_percent' => '5',
+            'lines' => [
+                [
+                    'description' => 'Widget',
+                    'unit' => 'pcs',
+                    'quantity' => '2',
+                    'unit_price' => '500.00',
+                ],
+                [
+                    'description' => 'Gadget',
+                    'unit' => 'pcs',
+                    'quantity' => '1',
+                    'unit_price' => '100.00',
+                ],
+            ],
+        ]);
+        $revision = $quotation->currentRevision;
+        $this->assertInstanceOf(QuotationRevision::class, $revision);
+        // Base 1100.00, G = 1100 / 0.95 = 1158.00, VAT 115.80, Tax 57.90.
+        $this->assertSame('1100.00', $revision->subtotal);
+        $this->assertSame('1158.00', $revision->grossed_base);
+        $this->assertSame('115.80', $revision->vat_amount);
+        $this->assertSame('57.90', $revision->tax_amount);
+
+        // Challan and invoice carrying both lines, at full quantity.
+        $quotation->loadMissing('currentRevision.lines');
+        $quotationLines = $quotation->currentRevision?->lines ?? collect();
+        $this->assertCount(2, $quotationLines);
+        $this->actingAs($sales)->post('/challans', [
+            'quotation_id' => $quotation->id,
+            'challan_date' => '2026-11-06',
+            'internal_notes' => 'SECRET-NOTE',
+            'lines' => $quotationLines->map(fn ($line): array => [
+                'quotation_line_id' => $line->id,
+                'quantity' => $line->decimalAttribute('quantity'),
+            ])->all(),
+        ])->assertRedirect();
+        $challan = DeliveryChallan::query()->firstOrFail();
+        $this->actingAs($sales)->post(route('challans.issue', $challan))->assertRedirect();
+        $challan->loadMissing('lines');
+        $this->assertCount(2, $challan->lines);
+        $this->actingAs($sales)->post('/invoices', [
+            'quotation_id' => $quotation->id,
+            'invoice_date' => '2026-11-06',
+            'internal_notes' => 'SECRET-NOTE',
+            'lines' => $challan->lines->map(fn ($line): array => [
+                'delivery_challan_line_id' => $line->id,
+                'quantity' => $line->decimalAttribute('quantity'),
+            ])->all(),
+        ])->assertRedirect();
+        $invoice = CommercialInvoice::query()->firstOrFail();
+        $this->actingAs($sales)->post(route('invoices.issue', $invoice))->assertRedirect();
+        $invoice->loadMissing('lines');
+        $this->assertCount(2, $invoice->lines);
+
+        // The 58.00 gross-up is spread proportionally: Widget carries
+        // 1000 x 1158 / 1100 = 1052.7273 and Gadget 100 x 1158 / 1100
+        // = 105.2727.
+        $this->actingAs($accountant)->post('/tax/mushak', ['commercial_invoice_id' => $invoice->id])->assertRedirect();
+        $mushak = MushakInvoice::query()->where('commercial_invoice_id', $invoice->id)->firstOrFail();
+        $mushak->loadMissing('lines');
+        $this->assertCount(2, $mushak->lines);
+        $widget = $mushak->lines->firstWhere('description', 'Widget');
+        $gadget = $mushak->lines->firstWhere('description', 'Gadget');
+        $this->assertNotNull($widget);
+        $this->assertNotNull($gadget);
+        $this->assertSame(0, Decimal::of($widget->decimalAttribute('base_amount'))->compare(Decimal::of('1052.7273')));
+        $this->assertSame(0, Decimal::of($gadget->decimalAttribute('base_amount'))->compare(Decimal::of('105.2727')));
+
+        // source_unit_price is the audit snapshot of the source
+        // document's unit price and is unchanged by the gross-up.
+        $this->assertSame('500.00', $widget->decimalAttribute('source_unit_price'));
+        $this->assertSame('100.00', $gadget->decimalAttribute('source_unit_price'));
+
+        // The unit value on the PDF is the grossed-up base divided by
+        // the quantity, so unit x qty equals the total value — not
+        // the original unit price. Widget is the multi-quantity case:
+        // 1052.7273 / 2 = 526.36 to poisha.
+        $this->assertSame('526.36', $widget->grossedUnitValue());
+        $this->assertSame('105.27', $gadget->grossedUnitValue());
+        $this->assertNotSame($widget->decimalAttribute('source_unit_price'), $widget->grossedUnitValue());
+        $this->assertNotSame($gadget->decimalAttribute('source_unit_price'), $gadget->grossedUnitValue());
+    }
+
+    public function test_a_mushak_unit_value_is_blank_when_the_quantity_is_zero(): void
+    {
+        $line = new MushakInvoiceLine(['base_amount' => '100.00', 'quantity' => '0']);
+        $this->assertNull($line->grossedUnitValue());
+
+        $priced = new MushakInvoiceLine(['base_amount' => '100.00', 'quantity' => '4']);
+        $this->assertSame('25.00', $priced->grossedUnitValue());
     }
 
     public function test_a_proportional_gross_up_keeps_the_mushak_totals_exact_to_the_poisha(): void

@@ -58,6 +58,19 @@ return [
     ],
 
     /*
+    | Employee records and ID-card verification. The QR code printed on an ID
+    | card opens the public verification page. Which fields that page shows is
+    | chosen on the verification visibility screen, not here. Photo sizes are
+    | kilobytes, like the document upload limits above.
+    */
+    'employees' => [
+        'code_prefix' => 'AS',
+        'photo_max_kilobytes' => (int) env('EMPLOYEE_PHOTO_MAX_KILOBYTES', 2048),
+        'photo_extensions' => ['jpg', 'jpeg', 'png'],
+        'photo_mimes' => ['image/jpeg', 'image/png'],
+    ],
+
+    /*
     | Delivery challans and commercial invoices. Numbers are assigned when the
     | document is issued, not when the draft is saved. Tax is not calculated.
     | A challan is not an invoice. A commercial invoice is not a Mushak form.

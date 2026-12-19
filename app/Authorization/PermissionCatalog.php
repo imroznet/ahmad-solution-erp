@@ -108,6 +108,11 @@ final class PermissionCatalog
             self::permission(84, 'View accounting reports', 'reports.view', 'Accounting', 'View the trial balance, general ledger, receivables and payables aging, profit and loss, balance sheet, and cash flow.'),
             self::permission(85, 'Manage opening balances', 'opening_balances.manage', 'Accounting', 'Enter opening balances and an opening date. Each account is opened once. A bank or MFS line cannot be dated before that account was opened.'),
             self::permission(86, 'Manage financial periods', 'periods.manage', 'Accounting', 'Close a past financial year and carry its result into Retained Earnings. A closed year rejects new postings. Reopening a year is limited to the super administrator.'),
+            self::permission(92, 'View employees', 'employees.view', 'Employees', 'View employee records, their verification links, and QR codes.'),
+            self::permission(93, 'Create employees', 'employees.create', 'Employees', 'Add an employee record. A verification code is assigned when the record is created.'),
+            self::permission(94, 'Update employees', 'employees.update', 'Employees', 'Update an employee record, mark an employee as left or reactivate them, and regenerate a verification code. Regenerating stops the old QR link from working.'),
+            self::permission(95, 'Delete employees', 'employees.delete', 'Employees', 'Delete an employee record. The record is kept and its verification link stops working.'),
+            self::permission(96, 'Manage employee verification visibility', 'employees.visibility.manage', 'Employees', 'Choose which employee fields the public verification page shows. The name and verification status are always shown.'),
         ];
     }
 
@@ -128,7 +133,7 @@ final class PermissionCatalog
                 'id' => 2,
                 'name' => 'Administrator',
                 'slug' => 'administrator',
-                'description' => 'Manages users, the company, parties, quotations, challans, invoices, tax rules, Mushak 6.3, VDS, and AIT. Cannot change the permission matrix.',
+                'description' => 'Manages users, employees, the company, parties, quotations, challans, invoices, tax rules, Mushak 6.3, VDS, and AIT. Cannot change the permission matrix.',
                 'permissions' => [
                     'dashboard.view',
                     'users.view',
@@ -214,6 +219,11 @@ final class PermissionCatalog
                     'reports.view',
                     'opening_balances.manage',
                     'periods.manage',
+                    'employees.view',
+                    'employees.create',
+                    'employees.update',
+                    'employees.delete',
+                    'employees.visibility.manage',
                 ],
             ],
             [

@@ -69,6 +69,7 @@ class AppServiceProvider extends ServiceProvider
             'invoices.*',
             'tax.*',
             'accounting.*',
+            'employees.*',
         ], function ($view): void {
             $user = auth()->user();
 

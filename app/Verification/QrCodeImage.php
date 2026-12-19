@@ -16,18 +16,27 @@ final class QrCodeImage
 {
     public function pngDataUri(string $data): string
     {
+        return 'data:image/png;base64,'.base64_encode($this->png($data, 144, 0));
+    }
+
+    /**
+     * Raw PNG bytes at a chosen size. The margin is the white quiet zone
+     * around the code; a printed ID card QR needs one to scan reliably.
+     */
+    public function png(string $data, int $size, int $margin): string
+    {
         $result = (new Builder(
             writer: new BinaryWriter,
             data: $data,
-            size: 144,
-            margin: 0,
+            size: $size,
+            margin: $margin,
             roundBlockSizeMode: RoundBlockSizeMode::Shrink,
         ))->build();
 
-        return 'data:image/png;base64,'.base64_encode($this->png($result->getMatrix()));
+        return $this->encode($result->getMatrix());
     }
 
-    private function png(MatrixInterface $matrix): string
+    private function encode(MatrixInterface $matrix): string
     {
         $blockSize = (int) $matrix->getBlockSize();
         $blocks = $matrix->getBlockCount();

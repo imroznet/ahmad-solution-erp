@@ -287,6 +287,21 @@ Not done, and not claimed:
 
 - A staging upload. This branch does not upload to cPanel
 
+## Employee records and ID-card verification (phase 1)
+
+Done in this branch:
+
+- An Employees module behind login, gated by the new `employees.view`, `employees.create`, `employees.update`, `employees.delete`, and `employees.visibility.manage` permissions (ids 92–96). The administrator and super administrator receive them by default; other roles receive nothing until assigned on the roles screen. The migration and `deploy/upgrade-employees-module.sql` create the `employees` and `employee_verification_controls` tables and the permission rows. No employee record is seeded
+- Each employee has a human ID code (`AS-0001` form, next free number suggested, editable, unique) and a random 32-hex verification code in the same form as a document verification code. The record holds designation, department, private photo, blood group, phone, email, joining date, ID valid-until date, emergency contact, and status (active or left). Deleting keeps the record and stops the verification link
+- The detail page shows the verification link with a copy button, a QR preview, the readable code, and a high-resolution QR PNG download (black on white with a quiet zone) to place on the printed CR80 ID card. Marking an employee as left, reactivating, and regenerating the verification code are separate confirmed actions; regenerating stops the old QR link from working
+- The public page is `GET /verify/employee/{code}`. It needs no login, is rate limited and audited like document verification, and the code is removed from the logged URL. It shows the company name and logo, the employee name, and a status banner: Valid, Expired (ID valid-until date passed), or No longer with the company. An unknown code says the employee could not be verified
+- Which other fields the public page shows is the owner's choice on the verification visibility screen: photo, designation, department, employee ID, blood group, phone, email, joining date, ID valid until, and emergency contact each have a switch. Photo, designation, department, employee ID, blood group, and ID valid until are on by default; phone, email, joining date, and emergency contact are off. The photo file stays on the private disk and is served only through the verification route while its switch is on
+
+Not done, and not claimed:
+
+- ID card generation inside the ERP. Phase 1 generates only the QR code; the card itself is still made outside the ERP. Card generation is a later phase
+- A staging or production upload. This branch does not upload to cPanel. Merge and deploy need the owner's approval and a full backup first; the migration runs at deploy
+
 ## Milestone 8 — mail and operations
 
 - SMTP delivery status, failure log, and retry

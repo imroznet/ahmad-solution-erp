@@ -17,6 +17,9 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeductionController;
 use App\Http\Controllers\DocumentCategoryController;
 use App\Http\Controllers\DocumentVerificationController;
+use App\Http\Controllers\EmployeeController;
+use App\Http\Controllers\EmployeeVerificationController;
+use App\Http\Controllers\EmployeeVisibilityController;
 use App\Http\Controllers\FinancialYearController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\JournalController;
@@ -49,6 +52,15 @@ Route::middleware('quotation.share:read')->group(function (): void {
         ->where('downloadName', '[^/]+')
         ->name('quotations.public.pdf');
 });
+
+Route::get('/verify/employee/{code}', [EmployeeVerificationController::class, 'show'])
+    ->middleware('verification.employee')
+    ->where('code', '[A-Za-z0-9]{1,64}')
+    ->name('employees.verify');
+Route::get('/verify/employee/{code}/photo', [EmployeeVerificationController::class, 'photo'])
+    ->middleware('verification.employee')
+    ->where('code', '[A-Za-z0-9]{1,64}')
+    ->name('employees.verify.photo');
 
 Route::get('/verify/{code}', [DocumentVerificationController::class, 'show'])
     ->middleware('verification.public')
@@ -357,6 +369,49 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/company/documents/{document}/versions/{version}/download', CompanyDocumentDownloadController::class)
         ->middleware('permission:company.documents.download')
         ->name('company.documents.download');
+
+    Route::get('/employees', [EmployeeController::class, 'index'])
+        ->middleware('permission:employees.view')
+        ->name('employees.index');
+    Route::get('/employees/create', [EmployeeController::class, 'create'])
+        ->middleware('permission:employees.create')
+        ->name('employees.create');
+    Route::post('/employees', [EmployeeController::class, 'store'])
+        ->middleware('permission:employees.create')
+        ->name('employees.store');
+    Route::get('/employees/visibility', [EmployeeVisibilityController::class, 'edit'])
+        ->middleware('permission:employees.visibility.manage')
+        ->name('employees.visibility.edit');
+    Route::put('/employees/visibility', [EmployeeVisibilityController::class, 'update'])
+        ->middleware('permission:employees.visibility.manage')
+        ->name('employees.visibility.update');
+    Route::get('/employees/{employee}', [EmployeeController::class, 'show'])
+        ->middleware('permission:employees.view')
+        ->name('employees.show');
+    Route::get('/employees/{employee}/edit', [EmployeeController::class, 'edit'])
+        ->middleware('permission:employees.update')
+        ->name('employees.edit');
+    Route::put('/employees/{employee}', [EmployeeController::class, 'update'])
+        ->middleware('permission:employees.update')
+        ->name('employees.update');
+    Route::delete('/employees/{employee}', [EmployeeController::class, 'destroy'])
+        ->middleware('permission:employees.delete')
+        ->name('employees.destroy');
+    Route::post('/employees/{employee}/mark-left', [EmployeeController::class, 'markLeft'])
+        ->middleware('permission:employees.update')
+        ->name('employees.mark-left');
+    Route::post('/employees/{employee}/reactivate', [EmployeeController::class, 'reactivate'])
+        ->middleware('permission:employees.update')
+        ->name('employees.reactivate');
+    Route::post('/employees/{employee}/regenerate-code', [EmployeeController::class, 'regenerateCode'])
+        ->middleware('permission:employees.update')
+        ->name('employees.regenerate-code');
+    Route::get('/employees/{employee}/qr', [EmployeeController::class, 'qr'])
+        ->middleware('permission:employees.view')
+        ->name('employees.qr');
+    Route::get('/employees/{employee}/photo', [EmployeeController::class, 'photo'])
+        ->middleware('permission:employees.view')
+        ->name('employees.photo');
 
     Route::get('/customers', [PartyController::class, 'customers'])
         ->middleware('permission:customers.view')

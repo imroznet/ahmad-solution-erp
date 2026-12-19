@@ -19,6 +19,7 @@
         'shield' => '<path d="M12 3l8 4v6c0 5-3.5 7.5-8 8-4.5-.5-8-3-8-8V7z"/>',
         'list' => '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>',
         'activity' => '<path d="M22 12h-4l-3 7-6-14-3 7H2"/>',
+        'badge' => '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M5.5 16a3.5 3.5 0 0 1 7 0"/><path d="M15 9h4M15 13h4"/>',
         default => '<circle cx="12" cy="12" r="8"/>',
     };
 @endphp

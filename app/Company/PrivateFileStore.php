@@ -20,46 +20,53 @@ final class PrivateFileStore
         'php', 'phtml', 'phar', 'exe', 'js', 'html', 'htm', 'svg', 'sh', 'bat', 'cmd',
     ];
 
-    public function store(UploadedFile $file, string $directory, bool $logo = false): StoredUpload
+    public function store(UploadedFile $file, string $directory, bool $logo = false, string $errorKey = 'files'): StoredUpload
     {
-        if (! preg_match('/^(company-logo|company-signature|company-seal|company-documents\/[1-9][0-9]*)$/', $directory)) {
+        if (! preg_match('/^(company-logo|company-signature|company-seal|company-documents\/[1-9][0-9]*|employee-photos\/[1-9][0-9]*)$/', $directory)) {
             throw ValidationException::withMessages([
-                'files' => 'The upload directory is not allowed.',
+                $errorKey => 'The upload directory is not allowed.',
             ]);
         }
 
         $isSignature = $directory === 'company-signature' || $directory === 'company-seal';
+        $isEmployeePhoto = str_starts_with($directory, 'employee-photos/');
         $original = $this->displayName($file->getClientOriginalName());
         $extension = strtolower((string) $file->getClientOriginalExtension());
         $allowedExtensions = $logo
             ? $this->stringList('asl.documents.logo_extensions')
             : ($isSignature
                 ? $this->stringList('asl.documents.signature_extensions')
-                : $this->stringList('asl.documents.extensions'));
+                : ($isEmployeePhoto
+                    ? $this->stringList('asl.employees.photo_extensions')
+                    : $this->stringList('asl.documents.extensions')));
         $allowedMimes = $logo
             ? $this->stringList('asl.documents.logo_mimes')
             : ($isSignature
                 ? $this->stringList('asl.documents.signature_mimes')
-                : $this->stringList('asl.documents.mimes'));
+                : ($isEmployeePhoto
+                    ? $this->stringList('asl.employees.photo_mimes')
+                    : $this->stringList('asl.documents.mimes')));
         $maxBytes = ($logo
             ? (int) config('asl.documents.logo_max_kilobytes')
             : ($isSignature
                 ? (int) config('asl.documents.signature_max_kilobytes')
-                : (int) config('asl.documents.max_kilobytes'))) * 1024;
+                : ($isEmployeePhoto
+                    ? (int) config('asl.employees.photo_max_kilobytes')
+                    : (int) config('asl.documents.max_kilobytes')))) * 1024;
 
         $parts = array_values(array_filter(explode('.', strtolower($original))));
 
         foreach ($parts as $part) {
             if (in_array($part, self::BLOCKED_EXTENSIONS, true)) {
                 throw ValidationException::withMessages([
-                    'files' => 'This file type is not allowed.',
+                    $errorKey => 'This file type is not allowed.',
                 ]);
             }
         }
 
         if (! in_array($extension, $allowedExtensions, true)) {
             throw ValidationException::withMessages([
-                'files' => 'This file type is not allowed.',
+                $errorKey => 'This file type is not allowed.',
             ]);
         }
 
@@ -67,7 +74,7 @@ final class PrivateFileStore
 
         if (! in_array($mime, $allowedMimes, true)) {
             throw ValidationException::withMessages([
-                'files' => 'This file type is not allowed.',
+                $errorKey => 'This file type is not allowed.',
             ]);
         }
 
@@ -75,7 +82,7 @@ final class PrivateFileStore
 
         if ($size === false || $size < 1 || $size > $maxBytes) {
             throw ValidationException::withMessages([
-                'files' => 'The file is empty or larger than the configured limit.',
+                $errorKey => 'The file is empty or larger than the configured limit.',
             ]);
         }
 
@@ -83,7 +90,7 @@ final class PrivateFileStore
 
         if (! preg_match('/^[0-9a-f-]{36}\.[a-z0-9]+$/', $filename)) {
             throw ValidationException::withMessages([
-                'files' => 'The file could not be stored.',
+                $errorKey => 'The file could not be stored.',
             ]);
         }
 
@@ -95,7 +102,7 @@ final class PrivateFileStore
             }
 
             throw ValidationException::withMessages([
-                'files' => 'The file could not be stored.',
+                $errorKey => 'The file could not be stored.',
             ]);
         }
 

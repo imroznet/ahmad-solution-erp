@@ -23,6 +23,7 @@
         $salesVisible = $currentUser?->hasPermission('quotations.view') || $currentUser?->hasPermission('challans.view') || $currentUser?->hasPermission('invoices.view');
         $taxVisible = $currentUser?->hasPermission('mushak.view') || $currentUser?->hasPermission('tax_rules.view') || $currentUser?->hasPermission('vds.view') || $currentUser?->hasPermission('ait.view');
         $partyVisible = $currentUser?->hasPermission('customers.view') || $currentUser?->hasPermission('suppliers.view') || $currentUser?->hasPermission('parties.view');
+        $employeeVisible = $currentUser?->hasPermission('employees.view') || $currentUser?->hasPermission('employees.visibility.manage');
         $accountingVisible = $currentUser?->hasPermission('accounting.view') || $currentUser?->hasPermission('chart_of_accounts.view') || $currentUser?->hasPermission('journals.view') || $currentUser?->hasPermission('opening_balances.manage') || $currentUser?->hasPermission('reports.view');
         $companyVisible = $currentUser?->hasPermission('company.view') || $currentUser?->hasPermission('company.documents.view') || $currentUser?->hasPermission('units.view');
         $adminVisible = $currentUser?->hasPermission('quotations.approve') || $currentUser?->hasPermission('users.view') || $currentUser?->hasPermission('roles.view') || $currentUser?->hasPermission('audit.view') || $currentUser?->hasPermission('system.view') || $currentUser?->hasPermission('public_site.manage');
@@ -115,6 +116,16 @@
                     @endif
                     @if ($currentUser?->hasPermission('parties.view'))
                         <x-nav-link :href="route('parties.index')" :active="request()->routeIs('parties.*')" icon="users" label="All parties" />
+                    @endif
+                @endif
+
+                @if ($employeeVisible)
+                    <p class="nav-copy px-3 pt-3 text-xs font-medium uppercase tracking-wide text-white/60">Employees</p>
+                    @if ($currentUser?->hasPermission('employees.view'))
+                        <x-nav-link :href="route('employees.index')" :active="request()->routeIs('employees.index', 'employees.create', 'employees.show', 'employees.edit')" icon="badge" label="Employees" />
+                    @endif
+                    @if ($currentUser?->hasPermission('employees.visibility.manage'))
+                        <x-nav-link :href="route('employees.visibility.edit')" :active="request()->routeIs('employees.visibility.*')" icon="shield" label="Verification visibility" />
                     @endif
                 @endif
 

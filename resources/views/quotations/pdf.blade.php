@@ -61,23 +61,23 @@
     <table class="sheet">
         <thead>
             <tr>
-                <th>#</th>
-                <th>Description</th>
-                <th>Unit</th>
-                <th class="right">Qty</th>
-                <th class="right">Unit price</th>
-                <th class="right">Amount</th>
+                <th style="width: 4%;">#</th>
+                <th style="width: 48%;">Description</th>
+                <th style="width: 8%;">Unit</th>
+                <th class="right" style="width: 8%;">Qty</th>
+                <th class="right money" style="width: 16%;">Unit price</th>
+                <th class="right money" style="width: 16%;">Amount</th>
             </tr>
         </thead>
         <tbody>
             @foreach ($revision->lines as $line)
                 <tr>
                     <td>{{ $line->position }}</td>
-                    <td>{{ $line->description }}</td>
-                    <td>{{ $line->unit }}</td>
-                    <td class="right">{{ $line->quantityLabel() }}</td>
-                    <td class="right">{!! \App\Support\PdfMoney::html($line->unitPriceMoney()) !!}</td>
-                    <td class="right">{!! \App\Support\PdfMoney::html($line->lineTotalMoney()) !!}</td>
+                    <td class="desc">{{ $line->description }}</td>
+                    <td class="nowrap">{{ $line->unit }}</td>
+                    <td class="right nowrap">{{ $line->quantityLabel() }}</td>
+                    <td class="right money">{!! \App\Support\PdfMoney::html($line->unitPriceMoney()) !!}</td>
+                    <td class="right money">{!! \App\Support\PdfMoney::html($line->lineTotalMoney()) !!}</td>
                 </tr>
             @endforeach
         </tbody>
@@ -86,8 +86,8 @@
     <table class="sheet">
         <tbody>
             <tr>
-                <td class="right">Base</td>
-                <td class="right">{!! \App\Support\PdfMoney::html($revision->subtotalMoney()) !!}</td>
+                <td class="right" style="width: 84%;">Base</td>
+                <td class="right money" style="width: 16%;">{!! \App\Support\PdfMoney::html($revision->subtotalMoney()) !!}</td>
             </tr>
             @if ($revision->nullableDecimal('grossed_base') !== null && $revision->nullableDecimal('grossed_base') !== $revision->decimalAttribute('subtotal'))
                 <tr>
@@ -127,7 +127,7 @@
             </tr>
             <tr>
                 <td class="right"><strong>Total ({{ $revision->taxTreatmentLabel() }})</strong></td>
-                <td class="right total">{!! \App\Support\PdfMoney::html($revision->totalMoney()) !!}</td>
+                <td class="right money total">{!! \App\Support\PdfMoney::html($revision->totalMoney()) !!}</td>
             </tr>
         </tbody>
     </table>

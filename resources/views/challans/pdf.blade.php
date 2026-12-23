@@ -39,19 +39,19 @@
     <table class="sheet">
         <thead>
             <tr>
-                <th>#</th>
-                <th>Description</th>
-                <th>Unit</th>
-                <th class="right">Quantity</th>
+                <th style="width: 4%;">#</th>
+                <th style="width: 70%;">Description</th>
+                <th style="width: 10%;">Unit</th>
+                <th class="right" style="width: 16%;">Quantity</th>
             </tr>
         </thead>
         <tbody>
             @foreach ($challan->lines as $line)
                 <tr>
                     <td>{{ $loop->iteration }}</td>
-                    <td>{{ $line->description }}</td>
-                    <td>{{ $line->unit }}</td>
-                    <td class="right">{{ $line->quantityLabel() }}</td>
+                    <td class="desc">{{ $line->description }}</td>
+                    <td class="nowrap">{{ $line->unit }}</td>
+                    <td class="right nowrap">{{ $line->quantityLabel() }}</td>
                 </tr>
             @endforeach
         </tbody>

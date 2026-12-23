@@ -20,10 +20,13 @@
     h2 { font-size: 12px; margin: 0 0 2px; }
     table.head { width: 100%; margin-bottom: 8px; border-collapse: collapse; }
     table.head td { border: 0; padding: 0; vertical-align: top; }
-    table.sheet { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    table.sheet { width: 100%; border-collapse: collapse; margin-top: 8px; table-layout: fixed; }
     table.sheet th, table.sheet td { border-bottom: 1px solid #d5ddd8; padding: 3px 2px; vertical-align: top; text-align: left; }
     table.sheet th { color: #5d6b64; font-weight: 600; }
-    .right { text-align: right; }
+    table.sheet td.desc { white-space: pre-wrap; word-wrap: break-word; }
+    table.sheet th.money, table.sheet td.money { white-space: nowrap; }
+    table.sheet th.nowrap, table.sheet td.nowrap { white-space: nowrap; }
+    .right, table.sheet th.right, table.sheet td.right { text-align: right; }
     .total { font-weight: 700; }
     .muted { color: #5d6b64; }
     .banner { font-size: 11px; letter-spacing: 1px; }

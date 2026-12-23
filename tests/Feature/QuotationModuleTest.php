@@ -58,6 +58,39 @@ class QuotationModuleTest extends TestCase
         $this->actingAs($viewer)->get('/')->assertOk()->assertDontSee('Open quotations');
     }
 
+    public function test_draft_lines_can_be_reordered_and_inserted_above_or_below(): void
+    {
+        $sales = $this->userWithRole('sales-executive');
+        $customer = $this->party();
+        $lines = [
+            ['description' => 'First product', 'unit' => 'pcs', 'quantity' => '1', 'unit_price' => '100.00'],
+            ['description' => 'Second product', 'unit' => 'pcs', 'quantity' => '2', 'unit_price' => '200.00'],
+        ];
+        $this->actingAs($sales)->post('/quotations', $this->payload($customer, ['lines' => $lines]))->assertRedirect();
+        $quotation = Quotation::query()->firstOrFail();
+
+        $this->actingAs($sales)->get(route('quotations.edit', $quotation))
+            ->assertOk()
+            ->assertSee('+ Add above')
+            ->assertSee('+ Add below')
+            ->assertSee('↑ Up')
+            ->assertSee('↓ Down');
+
+        // Saving the lines in a new order, as the move and insert controls
+        // submit them, stores that order as the line positions.
+        $reordered = [
+            $lines[1],
+            ['description' => 'Inserted product', 'unit' => 'pcs', 'quantity' => '1', 'unit_price' => '50.00'],
+            $lines[0],
+        ];
+        $this->actingAs($sales)->put(route('quotations.update', $quotation), $this->payload($customer, ['lines' => $reordered]))->assertRedirect();
+
+        $stored = $quotation->currentRevision()->firstOrFail()->lines()->get()
+            ->map(fn (QuotationLine $line): array => [$line->position, $line->description])
+            ->all();
+        $this->assertSame([[1, 'Second product'], [2, 'Inserted product'], [3, 'First product']], $stored);
+    }
+
     public function test_a_quotation_is_created_only_for_an_active_customer_and_keeps_its_snapshot(): void
     {
         $sales = $this->userWithRole('sales-executive');

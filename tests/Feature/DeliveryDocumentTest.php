@@ -544,12 +544,12 @@ class DeliveryDocumentTest extends TestCase
     private function assertChallanSerial(string $html): void
     {
         $this->assertMatchesRegularExpression(
-            '/<th>#<\/th>\s*<th>Description<\/th>\s*<th>Unit<\/th>\s*<th class="right">Quantity<\/th>/',
+            '/<th[^>]*>#<\/th>\s*<th[^>]*>Description<\/th>\s*<th[^>]*>Unit<\/th>\s*<th[^>]*>Quantity<\/th>/',
             $html,
         );
-        $this->assertMatchesRegularExpression('/<td>1<\/td>\s*<td>Cable pull<\/td>\s*<td>metre<\/td>/', $html);
-        $this->assertMatchesRegularExpression('/<td>2<\/td>\s*<td>Switch<\/td>\s*<td>pcs<\/td>/', $html);
-        $this->assertMatchesRegularExpression('/<td>3<\/td>\s*<td>Labour<\/td>\s*<td>job<\/td>/', $html);
+        $this->assertMatchesRegularExpression('/<td>1<\/td>\s*<td[^>]*>Cable pull<\/td>\s*<td[^>]*>metre<\/td>/', $html);
+        $this->assertMatchesRegularExpression('/<td>2<\/td>\s*<td[^>]*>Switch<\/td>\s*<td[^>]*>pcs<\/td>/', $html);
+        $this->assertMatchesRegularExpression('/<td>3<\/td>\s*<td[^>]*>Labour<\/td>\s*<td[^>]*>job<\/td>/', $html);
         $this->assertLessThan((int) strpos($html, '<td>2</td>'), (int) strpos($html, '<td>1</td>'));
         $this->assertLessThan((int) strpos($html, '<td>3</td>'), (int) strpos($html, '<td>2</td>'));
     }

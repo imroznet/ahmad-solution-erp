@@ -8,7 +8,7 @@
 <body>
     <table class="head">
         <tr>
-            <td style="width: 68%;">
+            <td>
                 @include('pdf.letterhead')
             </td>
             <td class="right">
@@ -39,23 +39,23 @@
                 <th>Description</th>
                 <th>Challan</th>
                 <th class="right">Quantity</th>
-                <th class="right">Rate</th>
-                <th class="right">Amount</th>
+                <th class="right money">Rate</th>
+                <th class="right money">Amount</th>
             </tr>
         </thead>
         <tbody>
             @foreach ($invoice->lines as $line)
                 <tr>
-                    <td>{{ $line->description }}<br><span class="muted">{{ $line->unit }}</span></td>
+                    <td class="desc">{{ $line->description }}<br><span class="muted">{{ $line->unit }}</span></td>
                     <td>{{ $line->challanLine?->challan?->displayNumber() }}</td>
-                    <td class="right">{{ $line->quantityLabel() }}</td>
-                    <td class="right">{!! \App\Support\PdfMoney::html($line->unitPriceMoney()) !!}</td>
-                    <td class="right">{!! \App\Support\PdfMoney::html($line->lineTotalMoney()) !!}</td>
+                    <td class="right nowrap">{{ $line->quantityLabel() }}</td>
+                    <td class="right money">{!! \App\Support\PdfMoney::html($line->unitPriceMoney()) !!}</td>
+                    <td class="right money">{!! \App\Support\PdfMoney::html($line->lineTotalMoney()) !!}</td>
                 </tr>
             @endforeach
             <tr>
                 <td colspan="4" class="right">Total</td>
-                <td class="right">{!! \App\Support\PdfMoney::html($invoice->totalMoney()) !!}</td>
+                <td class="right money">{!! \App\Support\PdfMoney::html($invoice->totalMoney()) !!}</td>
             </tr>
         </tbody>
     </table>

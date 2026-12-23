@@ -8,7 +8,7 @@
 <body>
     <table class="head">
         <tr>
-            <td style="width: 68%;">
+            <td>
                 @include('pdf.letterhead')
             </td>
             <td class="right">
@@ -49,9 +49,9 @@
             @foreach ($challan->lines as $line)
                 <tr>
                     <td>{{ $loop->iteration }}</td>
-                    <td>{{ $line->description }}</td>
-                    <td>{{ $line->unit }}</td>
-                    <td class="right">{{ $line->quantityLabel() }}</td>
+                    <td class="desc">{{ $line->description }}</td>
+                    <td class="nowrap">{{ $line->unit }}</td>
+                    <td class="right nowrap">{{ $line->quantityLabel() }}</td>
                 </tr>
             @endforeach
         </tbody>

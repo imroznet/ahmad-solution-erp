@@ -8,7 +8,7 @@
 <body>
     <table class="head">
         <tr>
-            <td style="width: 68%;">
+            <td>
                 @include('pdf.letterhead')
             </td>
             <td class="right">
@@ -36,11 +36,11 @@
     <table class="sheet">
         <thead>
             <tr>
-                <th style="width: 46%;">Description</th>
-                <th style="width: 14%;">Challan</th>
-                <th class="right" style="width: 10%;">Quantity</th>
-                <th class="right money" style="width: 15%;">Rate</th>
-                <th class="right money" style="width: 15%;">Amount</th>
+                <th>Description</th>
+                <th>Challan</th>
+                <th class="right">Quantity</th>
+                <th class="right money">Rate</th>
+                <th class="right money">Amount</th>
             </tr>
         </thead>
         <tbody>

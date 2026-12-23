@@ -47,10 +47,10 @@ class QuotationTaxTest extends TestCase
         ])->render();
         $this->assertStringContainsString('VAT exclusive', $html);
         $this->assertStringContainsString('Not calculated', $html);
-        // Price columns keep a fixed width and never wrap; the description
+        // Price columns size to their amount and never wrap; the description
         // column takes the remaining width and wraps over multiple lines.
-        $this->assertStringContainsString('table-layout: fixed', $html);
-        $this->assertStringContainsString('<th class="right money" style="width: 16%;">Unit price</th>', $html);
+        $this->assertStringContainsString('table.sheet th.desc, table.sheet td.desc { width: 100%;', $html);
+        $this->assertStringContainsString('<th class="right money">Unit price</th>', $html);
         $this->assertStringContainsString('class="right money"', $html);
         $this->assertStringContainsString('class="desc"', $html);
         $this->assertStringNotContainsString('450.15', $html);

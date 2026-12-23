@@ -8,7 +8,7 @@
 <body>
     <table class="head">
         <tr>
-            <td style="width: 68%;">
+            <td>
                 @include('pdf.letterhead')
             </td>
             <td class="right">
@@ -39,7 +39,7 @@
 
     <table class="head">
         <tr>
-            <td style="width: 50%;">
+            <td>
                 <h2>Billing address</h2>
                 @if ($revision->addressText('billing_address') !== '')
                     <p>{{ $revision->addressText('billing_address') }}</p>
@@ -61,12 +61,12 @@
     <table class="sheet">
         <thead>
             <tr>
-                <th style="width: 4%;">#</th>
-                <th style="width: 48%;">Description</th>
-                <th style="width: 8%;">Unit</th>
-                <th class="right" style="width: 8%;">Qty</th>
-                <th class="right money" style="width: 16%;">Unit price</th>
-                <th class="right money" style="width: 16%;">Amount</th>
+                <th>#</th>
+                <th>Description</th>
+                <th>Unit</th>
+                <th class="right">Qty</th>
+                <th class="right money">Unit price</th>
+                <th class="right money">Amount</th>
             </tr>
         </thead>
         <tbody>
@@ -86,8 +86,8 @@
     <table class="sheet">
         <tbody>
             <tr>
-                <td class="right" style="width: 84%;">Base</td>
-                <td class="right money" style="width: 16%;">{!! \App\Support\PdfMoney::html($revision->subtotalMoney()) !!}</td>
+                <td class="right">Base</td>
+                <td class="right money">{!! \App\Support\PdfMoney::html($revision->subtotalMoney()) !!}</td>
             </tr>
             @if ($revision->nullableDecimal('grossed_base') !== null && $revision->nullableDecimal('grossed_base') !== $revision->decimalAttribute('subtotal'))
                 <tr>

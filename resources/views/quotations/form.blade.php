@@ -20,6 +20,7 @@
             $initialLines[$index]['unitChoice'] = $unit === '' ? '' : ($known ? $unit : '__other__');
             $initialLines[$index]['unitCustom'] = $known || $unit === '' ? '' : $unit;
         }
+        $initialLines = array_values($initialLines);
         $action = $mode === 'create'
             ? route('quotations.store')
             : ($mode === 'revise' ? route('quotations.revisions.store', $quotation) : route('quotations.update', $quotation));
@@ -139,13 +140,52 @@
             </fieldset>
         </div>
 
-        <div x-data="{ lines: {{ \Illuminate\Support\Js::from($initialLines) }}, max: {{ (int) config('asl.quotations.max_lines', 50) }} }" class="space-y-3">
+        <div x-data="{
+                lines: {{ \Illuminate\Support\Js::from($initialLines) }}.map((line, index) => ({ ...line, _key: index })),
+                max: {{ (int) config('asl.quotations.max_lines', 50) }},
+                nextKey: {{ count($initialLines) }},
+                blank() {
+                    return { _key: this.nextKey++, description: '', unit: '', unitChoice: '', unitCustom: '', quantity: '1', unit_price: '0.00' };
+                },
+                changed() {
+                    this.$nextTick(() => this.$el.dispatchEvent(new Event('input', { bubbles: true })));
+                },
+                addLine() {
+                    if (this.lines.length < this.max) { this.lines.push(this.blank()); this.changed(); }
+                },
+                addAbove(index) {
+                    if (this.lines.length < this.max) { this.lines.splice(index, 0, this.blank()); this.changed(); }
+                },
+                addBelow(index) {
+                    if (this.lines.length < this.max) { this.lines.splice(index + 1, 0, this.blank()); this.changed(); }
+                },
+                moveUp(index) {
+                    if (index > 0) { this.lines.splice(index - 1, 0, this.lines.splice(index, 1)[0]); this.changed(); }
+                },
+                moveDown(index) {
+                    if (index < this.lines.length - 1) { this.lines.splice(index + 1, 0, this.lines.splice(index, 1)[0]); this.changed(); }
+                },
+                removeLine(index) {
+                    if (this.lines.length > 1) { this.lines.splice(index, 1); this.changed(); }
+                },
+            }" class="space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <h2 class="text-sm font-medium">Lines</h2>
-                <button type="button" class="rounded border border-line px-3 py-2 text-sm" @click="if (lines.length < max) lines.push({description: '', unit: '', unitChoice: '', unitCustom: '', quantity: '1', unit_price: '0.00'})">Add line</button>
+                <button type="button" class="rounded border border-line px-3 py-2 text-sm disabled:opacity-40" :disabled="lines.length >= max" @click="addLine()">Add line</button>
             </div>
-            <template x-for="(line, index) in lines" :key="index">
-                <div class="grid gap-3 rounded border border-line bg-white p-3 lg:grid-cols-12">
+            <template x-for="(line, index) in lines" :key="line._key">
+                <div class="space-y-3 rounded border border-line bg-white p-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-sm font-medium" x-text="'Line ' + (index + 1)"></span>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" class="rounded border border-line px-2 py-1 text-xs disabled:opacity-40" :disabled="index === 0" :aria-label="'Move line ' + (index + 1) + ' up'" @click="moveUp(index)">↑ Up</button>
+                            <button type="button" class="rounded border border-line px-2 py-1 text-xs disabled:opacity-40" :disabled="index === lines.length - 1" :aria-label="'Move line ' + (index + 1) + ' down'" @click="moveDown(index)">↓ Down</button>
+                            <button type="button" class="rounded border border-line px-2 py-1 text-xs disabled:opacity-40" :disabled="lines.length >= max" :aria-label="'Add a line above line ' + (index + 1)" @click="addAbove(index)">+ Add above</button>
+                            <button type="button" class="rounded border border-line px-2 py-1 text-xs disabled:opacity-40" :disabled="lines.length >= max" :aria-label="'Add a line below line ' + (index + 1)" @click="addBelow(index)">+ Add below</button>
+                            <button type="button" class="rounded border border-line px-2 py-1 text-xs text-muted disabled:opacity-40" :disabled="lines.length <= 1" :aria-label="'Remove line ' + (index + 1)" @click="removeLine(index)">Remove</button>
+                        </div>
+                    </div>
+                    <div class="grid gap-3 lg:grid-cols-12">
                     <div class="lg:col-span-5">
                         <label class="block text-sm font-medium" :for="'description-' + index">Description</label>
                         <textarea :id="'description-' + index" :name="'lines[' + index + '][description]'" x-model="line.description" rows="2" class="mt-1 w-full rounded border border-line px-3 py-2 text-sm"></textarea>
@@ -168,12 +208,10 @@
                         <label class="block text-sm font-medium" :for="'quantity-' + index">Quantity</label>
                         <input :id="'quantity-' + index" :name="'lines[' + index + '][quantity]'" x-model="line.quantity" inputmode="decimal" class="mt-1 w-full rounded border border-line px-3 py-2 text-sm">
                     </div>
-                    <div class="lg:col-span-2">
+                    <div class="lg:col-span-3">
                         <label class="block text-sm font-medium" :for="'price-' + index">Unit price</label>
                         <input :id="'price-' + index" :name="'lines[' + index + '][unit_price]'" x-model="line.unit_price" inputmode="decimal" class="mt-1 w-full rounded border border-line px-3 py-2 text-sm">
                     </div>
-                    <div class="flex items-end lg:col-span-1">
-                        <button type="button" class="text-sm text-muted" @click="if (lines.length > 1) lines.splice(index, 1)">Remove</button>
                     </div>
                 </div>
             </template>
